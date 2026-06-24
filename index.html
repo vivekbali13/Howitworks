@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How We Work — GalaxIE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    :root {
+      --bg:       #05070F;
+      --card:     #0E1525;
+      --card2:    #131D32;
+      --border:   rgba(255,255,255,0.07);
+      --gold:     #F6C047;
+      --coral:    #F07B5A;
+      --lavender: #B8A4F0;
+      --mint:     #6EEAB8;
+      --text:     #E8EDF5;
+      --muted:    #8892A4;
+      --dim:      #4B5A6E;
+      --white:    #FFFFFF;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 40px; height: 64px;
+      background: rgba(5,7,15,0.90);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-family: 'Nunito', sans-serif;
+      font-weight: 900; font-size: 20px;
+      color: var(--white); text-decoration: none; letter-spacing: -0.02em;
+    }
+    .nav-logo span { color: var(--gold); }
+    .nav-links { display: flex; gap: 28px; list-style: none; }
+    .nav-links a { font-size: 14px; color: var(--muted); text-decoration: none; transition: color .15s; }
+    .nav-links a:hover { color: var(--white); }
+    .btn-gold {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--gold); color: #05070F;
+      font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 14px;
+      padding: 9px 22px; border-radius: 40px; border: none;
+      cursor: pointer; transition: transform .15s, opacity .15s;
+    }
+    .btn-gold:hover { transform: translateY(-1px); opacity: .9; }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: transparent; color: var(--text);
+      font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 14px;
+      padding: 8px 22px; border-radius: 40px;
+      border: 1.5px solid var(--border); cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .btn-ghost:hover { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.04); }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center;
+      padding: 80px 24px 60px;
+      position: relative; overflow: hidden;
+    }
+    .hero-glow {
+      position: absolute; top: -60px; left: 50%; transform: translateX(-50%);
+      width: 700px; height: 400px;
+      background: radial-gradient(ellipse, rgba(246,192,71,0.12) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'Nunito', sans-serif; font-weight: 700;
+      font-size: 13px; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 20px;
+      background: rgba(246,192,71,.08);
+      border: 1px solid rgba(246,192,71,.2);
+      padding: 5px 16px; border-radius: 99px;
+    }
+    .hero h1 {
+      font-family: 'Nunito', sans-serif;
+      font-size: clamp(36px, 6.5vw, 72px);
+      font-weight: 900; line-height: 1.05;
+      letter-spacing: -0.02em; color: var(--white);
+      margin-bottom: 22px;
+    }
+    .hero h1 em { font-style: normal; color: var(--gold); }
+    .hero-sub {
+      font-size: clamp(16px, 2vw, 19px);
+      color: var(--muted); max-width: 560px;
+      margin: 0 auto 36px; line-height: 1.75;
+    }
+    .hero-sub strong { color: var(--text); font-weight: 600; }
+    .hero-actions { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 60px; }
+
+    /* Floating mascot */
+    .mascot-wrap {
+      display: flex; justify-content: center;
+      margin-bottom: -20px;
+    }
+    .mascot-svg { animation: float 4s ease-in-out infinite; }
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-12px); }
+    }
+
+    /* ── SECTION ── */
+    .section { max-width: 980px; margin: 0 auto; padding: 80px 24px; }
+    .section-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'Nunito', sans-serif; font-weight: 700;
+      font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--lavender); margin-bottom: 16px;
+      background: rgba(184,164,240,.07);
+      border: 1px solid rgba(184,164,240,.18);
+      padding: 4px 14px; border-radius: 99px;
+    }
+    .section h2 {
+      font-family: 'Nunito', sans-serif;
+      font-size: clamp(28px, 4vw, 46px);
+      font-weight: 900; letter-spacing: -0.02em;
+      color: var(--white); line-height: 1.15; margin-bottom: 14px;
+    }
+    .section h2 em { font-style: normal; color: var(--lavender); }
+    .section-lead {
+      font-size: 16px; color: var(--muted);
+      max-width: 520px; line-height: 1.75; margin-bottom: 64px;
+    }
+
+    /* ── JOURNEY STEPS ── */
+    .journey { position: relative; }
+
+    /* The winding path SVG behind all steps */
+    .path-container {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      top: 40px; width: 80px;
+      /* height set by JS */
+      pointer-events: none;
+      z-index: 0;
+    }
+    .path-svg { width: 100%; overflow: visible; }
+    .path-track {
+      fill: none; stroke: rgba(255,255,255,.05);
+      stroke-width: 3; stroke-dasharray: 10 8;
+    }
+    .path-drawn {
+      fill: none; stroke: var(--gold);
+      stroke-width: 3; stroke-linecap: round;
+      stroke-dasharray: 2000;
+      stroke-dashoffset: 2000;
+      transition: stroke-dashoffset .05s linear;
+    }
+
+    /* Step cards */
+    .step {
+      display: grid;
+      grid-template-columns: 1fr 96px 1fr;
+      align-items: center;
+      gap: 0 20px;
+      margin-bottom: 24px;
+      position: relative; z-index: 1;
+      min-height: 180px;
+    }
+
+    /* Odd steps: card left, icon centre, empty right */
+    .step:nth-child(odd) .step-card  { grid-column: 1; }
+    .step:nth-child(odd) .step-icon  { grid-column: 2; }
+    .step:nth-child(odd) .step-empty { grid-column: 3; }
+
+    /* Even steps: empty left, icon centre, card right */
+    .step:nth-child(even) .step-card  { grid-column: 3; }
+    .step:nth-child(even) .step-icon  { grid-column: 2; }
+    .step:nth-child(even) .step-empty { grid-column: 1; }
+
+    .step-icon {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px;
+      z-index: 2;
+    }
+    .icon-bubble {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: var(--card2);
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px;
+      /* pop in on scroll */
+      opacity: 0; transform: scale(0.5);
+      transition: opacity .4s ease, transform .5s cubic-bezier(.34,1.56,.64,1);
+    }
+    .icon-bubble.visible { opacity: 1; transform: scale(1); }
+    .step-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--gold); opacity: .4;
+    }
+
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 30px;
+      opacity: 0; transform: translateX(0) translateY(20px);
+      transition: opacity .5s ease, transform .5s ease, box-shadow .2s;
+    }
+    .step:nth-child(odd)  .step-card { transform: translateX(-30px) translateY(0); }
+    .step:nth-child(even) .step-card { transform: translateX(30px)  translateY(0); }
+    .step-card.visible {
+      opacity: 1; transform: translateX(0) translateY(0);
+    }
+    .step-card:hover {
+      box-shadow: 0 8px 32px rgba(0,0,0,.3);
+      border-color: rgba(255,255,255,.12);
+    }
+
+    .step-num {
+      font-family: 'Nunito', sans-serif;
+      font-size: 11px; font-weight: 800;
+      letter-spacing: .14em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 8px; opacity: .8;
+    }
+    .step-title {
+      font-family: 'Nunito', sans-serif;
+      font-size: 20px; font-weight: 800;
+      color: var(--white); line-height: 1.25; margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+    .step-desc {
+      font-size: 14px; color: var(--muted); line-height: 1.7;
+    }
+    .step-note {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 14px; font-size: 12px;
+      font-family: 'Nunito', sans-serif; font-weight: 700;
+      color: var(--dim);
+      background: rgba(255,255,255,.03);
+      border: 1px solid var(--border);
+      padding: 4px 12px; border-radius: 99px;
+    }
+
+    /* accent border on alternating cards */
+    .step:nth-child(1) .step-card { border-top: 3px solid var(--gold); }
+    .step:nth-child(2) .step-card { border-top: 3px solid var(--coral); }
+    .step:nth-child(3) .step-card { border-top: 3px solid var(--lavender); }
+    .step:nth-child(4) .step-card { border-top: 3px solid var(--mint); }
+    .step:nth-child(5) .step-card { border-top: 3px solid var(--gold); }
+    .step:nth-child(6) .step-card { border-top: 3px solid var(--coral); }
+
+    /* ── REASSURANCE STRIP ── */
+    .reassurance {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin: 48px 0 0;
+    }
+    .reassure-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 22px;
+      text-align: center;
+      opacity: 0; transform: translateY(20px);
+      transition: opacity .5s ease, transform .5s ease;
+    }
+    .reassure-card.visible { opacity: 1; transform: translateY(0); }
+    .reassure-card:nth-child(2) { transition-delay: .1s; }
+    .reassure-card:nth-child(3) { transition-delay: .2s; }
+    .reassure-icon { font-size: 28px; margin-bottom: 10px; }
+    .reassure-title {
+      font-family: 'Nunito', sans-serif;
+      font-weight: 800; font-size: 15px;
+      color: var(--white); margin-bottom: 6px;
+    }
+    .reassure-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+    /* ── CTA ── */
+    .cta-wrap { padding: 0 24px 80px; max-width: 980px; margin: 0 auto; }
+    .cta-block {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 64px 48px;
+      text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .cta-glow {
+      position: absolute; top: -80px; left: 50%; transform: translateX(-50%);
+      width: 500px; height: 300px;
+      background: radial-gradient(ellipse, rgba(246,192,71,.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .cta-block h2 {
+      font-family: 'Nunito', sans-serif;
+      font-size: clamp(26px, 4vw, 42px);
+      font-weight: 900; letter-spacing: -0.02em;
+      color: var(--white); margin-bottom: 12px;
+    }
+    .cta-block h2 em { font-style: normal; color: var(--gold); }
+    .cta-sub { font-size: 16px; color: var(--muted); margin-bottom: 32px; line-height: 1.7; }
+    .cta-phone {
+      font-family: 'Nunito', sans-serif;
+      font-size: clamp(28px, 5vw, 52px);
+      font-weight: 900; color: var(--gold);
+      letter-spacing: -0.02em; display: block;
+      text-decoration: none; margin-bottom: 6px;
+      transition: opacity .15s;
+    }
+    .cta-phone:hover { opacity: .8; }
+    .cta-hours { font-size: 13px; color: var(--dim); margin-bottom: 36px; }
+    .or-row {
+      display: flex; align-items: center; gap: 14px;
+      max-width: 260px; margin: 0 auto 28px;
+    }
+    .or-row::before, .or-row::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .or-row span { font-size: 12px; color: var(--dim); letter-spacing: .08em; font-weight: 600; }
+    .cta-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+    /* ── TRUST BAR ── */
+    .trust-bar {
+      border-top: 1px solid var(--border);
+      padding: 28px 24px; text-align: center;
+    }
+    .trust-pills { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .trust-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'Nunito', sans-serif; font-weight: 700;
+      font-size: 13px; color: var(--muted);
+      background: var(--card); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 99px;
+    }
+    .trust-pill::before { content: '✓'; color: var(--gold); font-weight: 900; font-size: 12px; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 40px 28px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    }
+    footer p { font-size: 13px; color: var(--dim); }
+
+    /* ── MODAL ── */
+    .overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(2,3,8,.85); backdrop-filter: blur(8px);
+      z-index: 300; align-items: center; justify-content: center; padding: 20px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 24px;
+      padding: 44px 40px 40px;
+      max-width: 480px; width: 100%;
+      position: relative;
+      box-shadow: 0 40px 100px rgba(0,0,0,.6);
+      animation: mIn .24s ease;
+    }
+    @keyframes mIn {
+      from { opacity:0; transform: translateY(20px) scale(.97); }
+      to   { opacity:1; transform: none; }
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 18px;
+      background: none; border: none; font-size: 20px;
+      color: var(--dim); cursor: pointer; transition: color .15s;
+    }
+    .modal-close:hover { color: var(--text); }
+    .modal-badge {
+      width: 48px; height: 48px;
+      background: rgba(246,192,71,.1);
+      border: 1px solid rgba(246,192,71,.22);
+      border-radius: 14px; display: flex;
+      align-items: center; justify-content: center;
+      font-size: 22px; margin-bottom: 18px;
+    }
+    .modal h2 {
+      font-family: 'Nunito', sans-serif;
+      font-size: 22px; font-weight: 900;
+      color: var(--white); letter-spacing: -0.02em; margin-bottom: 6px;
+    }
+    .modal-sub { font-size: 14px; color: var(--muted); margin-bottom: 26px; line-height: 1.65; }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block; font-size: 11px; font-weight: 700;
+      font-family: 'Nunito', sans-serif;
+      letter-spacing: .08em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 10px 13px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px;
+      font-family: 'Inter', sans-serif; color: var(--text); outline: none;
+      transition: border-color .15s;
+    }
+    .field input::placeholder, .field textarea::placeholder { color: var(--dim); }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: rgba(246,192,71,.45);
+    }
+    .field textarea { resize: vertical; min-height: 68px; }
+    .field select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' stroke='%234B5A6E' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 13px center; padding-right: 34px;
+    }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-submit {
+      width: 100%; padding: 13px;
+      background: var(--gold); color: #05070F;
+      font-family: 'Nunito', sans-serif; font-weight: 900;
+      font-size: 15px; border: none; border-radius: 12px;
+      cursor: pointer; margin-top: 8px; transition: opacity .15s, transform .12s;
+    }
+    .btn-submit:hover { opacity: .88; transform: translateY(-1px); }
+    .success-state { display: none; text-align: center; padding: 16px 0 6px; }
+    .success-icon { font-size: 48px; margin-bottom: 14px; }
+    .success-state h3 {
+      font-family: 'Nunito', sans-serif;
+      font-size: 22px; font-weight: 900; color: var(--white); margin-bottom: 8px;
+    }
+    .success-state p { font-size: 14px; color: var(--muted); line-height: 1.65; }
+    .success-state strong { color: var(--gold); }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .mascot-svg { animation: none; }
+      .step-card, .icon-bubble, .reassure-card { transition: none; opacity: 1; transform: none; }
+    }
+
+    /* ── MOBILE ── */
+    @media (max-width: 660px) {
+      nav { padding: 0 18px; }
+      .nav-links { display: none; }
+      .path-container { display: none; }
+      .step { grid-template-columns: 56px 1fr; gap: 0 14px; min-height: auto; }
+      .step:nth-child(odd) .step-card,
+      .step:nth-child(even) .step-card  { grid-column: 2; }
+      .step:nth-child(odd) .step-icon,
+      .step:nth-child(even) .step-icon  { grid-column: 1; align-self: start; padding-top: 24px; }
+      .step:nth-child(odd) .step-empty,
+      .step:nth-child(even) .step-empty { display: none; }
+      .icon-bubble { width: 48px; height: 48px; font-size: 22px; }
+      .step-card { transform: translateY(20px) !important; margin-bottom: 6px; }
+      .reassurance { grid-template-columns: 1fr; }
+      .cta-block { padding: 44px 22px; }
+      .modal { padding: 34px 20px 28px; }
+      .field-row { grid-template-columns: 1fr; }
+      footer { padding: 28px 18px; flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">Galax<span>IE</span></a>
+  <ul class="nav-links">
+    <li><a href="#">Services</a></li>
+    <li><a href="#">Approach</a></li>
+    <li><a href="#">About</a></li>
+  </ul>
+  <button class="btn-gold" onclick="openModal()">📅 Book a callback</button>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-eyebrow">✨ You're in the right place</div>
+  <h1>Not sure where to start?<br><em>That's exactly why we're here.</em></h1>
+  <p class="hero-sub">Most of our customers felt the same way before they called us. <strong>No tech background needed</strong> — just tell us a little about your business, and we'll take it from there.</p>
+  <div class="hero-actions">
+    <a href="tel:+440000000000" class="btn-gold">📞 Call us now</a>
+    <button class="btn-ghost" onclick="openModal()">📅 Book a callback</button>
+  </div>
+
+  <!-- Friendly floating mascot -->
+  <div class="mascot-wrap">
+    <svg class="mascot-svg" width="220" height="180" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Body -->
+      <rect x="60" y="80" width="100" height="85" rx="22" fill="#0E1525" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <!-- Head -->
+      <rect x="55" y="28" width="110" height="72" rx="24" fill="#131D32" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <!-- Eyes -->
+      <circle cx="85" cy="58" r="11" fill="#F6C047" opacity=".15"/>
+      <circle cx="85" cy="58" r="7" fill="#F6C047"/>
+      <circle cx="88" cy="55" r="2.5" fill="#05070F"/>
+      <circle cx="135" cy="58" r="11" fill="#F6C047" opacity=".15"/>
+      <circle cx="135" cy="58" r="7" fill="#F6C047"/>
+      <circle cx="138" cy="55" r="2.5" fill="#05070F"/>
+      <!-- Smile -->
+      <path d="M92 75 Q110 86 128 75" stroke="#F6C047" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <!-- Antenna -->
+      <line x1="110" y1="28" x2="110" y2="10" stroke="#F6C047" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="110" cy="8" r="4" fill="#F6C047"/>
+      <!-- Arms -->
+      <rect x="20" y="90" width="40" height="14" rx="7" fill="#131D32" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <rect x="160" y="90" width="40" height="14" rx="7" fill="#131D32" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <!-- Left hand wave -->
+      <circle cx="20" cy="97" r="10" fill="#0E1525" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <text x="14" y="102" font-size="12">👋</text>
+      <!-- Legs -->
+      <rect x="78" y="162" width="24" height="16" rx="8" fill="#131D32" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <rect x="118" y="162" width="24" height="16" rx="8" fill="#131D32" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+      <!-- Chest badge -->
+      <rect x="90" y="104" width="40" height="26" rx="8" fill="#F6C047" opacity=".12"/>
+      <text x="101" y="122" font-size="14">💬</text>
+      <!-- Sparkles -->
+      <text x="170" y="40" font-size="16" opacity=".6">✨</text>
+      <text x="30" y="50" font-size="12" opacity=".4">⭐</text>
+      <text x="185" y="75" font-size="10" opacity=".3">✦</text>
+    </svg>
+  </div>
+</header>
+
+<!-- JOURNEY -->
+<section class="section">
+  <div class="section-eyebrow">What happens next</div>
+  <h2>Here's exactly what<br><em>it's like to work with us.</em></h2>
+  <p class="section-lead">No surprises, no pressure. Just a friendly conversation that grows into something really useful — at whatever pace feels right for you.</p>
+
+  <div class="journey" id="journey">
+
+    <!-- Animated path drawn on scroll -->
+    <div class="path-container" id="pathContainer">
+      <svg class="path-svg" id="pathSvg" preserveAspectRatio="none">
+        <path class="path-track" id="pathTrack" d=""/>
+        <path class="path-drawn" id="pathDrawn" d=""/>
+      </svg>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="step" data-step="1">
+      <div class="step-card">
+        <div class="step-num">Step 01</div>
+        <div class="step-title">Give us a call — or let us call you</div>
+        <div class="step-desc">No forms, no tech-speak. Just a friendly chat. You can ring us directly or pick a time that suits you and we'll call you back. Either way, a real person answers.</div>
+        <span class="step-note">☕ Just a short, relaxed conversation</span>
+      </div>
+      <div class="step-icon">
+        <div class="icon-bubble">📞</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-empty"></div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="step" data-step="2">
+      <div class="step-empty"></div>
+      <div class="step-icon">
+        <div class="icon-bubble">🏡</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">Step 02</div>
+        <div class="step-title">We come to meet you</div>
+        <div class="step-desc">We visit you in person — at your shop, office, or wherever suits you best. We'll listen properly, ask a few gentle questions, and get a real feel for your business.</div>
+        <span class="step-note">📍 We come to you — no travel on your part</span>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="step" data-step="3">
+      <div class="step-card">
+        <div class="step-num">Step 03</div>
+        <div class="step-title">We explain what could help — in plain English</div>
+        <div class="step-desc">We'll walk you through some simple ideas that could make a real difference. Nothing confusing, nothing overwhelming. You decide what feels right — there's no obligation at all.</div>
+        <span class="step-note">🙌 You're in control at every step</span>
+      </div>
+      <div class="step-icon">
+        <div class="icon-bubble">💡</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-empty"></div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="step" data-step="4">
+      <div class="step-empty"></div>
+      <div class="step-icon">
+        <div class="icon-bubble">🛠️</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">Step 04</div>
+        <div class="step-title">We take care of everything</div>
+        <div class="step-desc">Once you're happy, we get to work. You don't need to do a thing — we handle all of it and keep you updated in plain language the whole way through.</div>
+        <span class="step-note">😌 Sit back — we've got this</span>
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="step" data-step="5">
+      <div class="step-card">
+        <div class="step-num">Step 05</div>
+        <div class="step-title">We keep it running smoothly</div>
+        <div class="step-desc">Once everything is set up, we look after it for you. Updates, fixes, anything that comes up — we handle it quietly in the background so you never have to worry.</div>
+        <span class="step-note">😊 One less thing to think about</span>
+      </div>
+      <div class="step-icon">
+        <div class="icon-bubble">⚙️</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-empty"></div>
+    </div>
+
+    <!-- Step 6 -->
+    <div class="step" data-step="6">
+      <div class="step-empty"></div>
+      <div class="step-icon">
+        <div class="icon-bubble">🌱</div>
+        <div class="step-dot"></div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">Step 06</div>
+        <div class="step-title">More customers find you</div>
+        <div class="step-desc">Over time you'll notice more enquiries, more bookings, more familiar faces. We check in regularly to share what's working — always in plain English, always together.</div>
+        <span class="step-note">🌱 Growing together, at your pace</span>
+      </div>
+    </div>
+
+  </div><!-- /journey -->
+
+  <!-- Reassurance strip -->
+  <div class="reassurance">
+    <div class="reassure-card">
+      <div class="reassure-icon">🤝</div>
+      <div class="reassure-title">A real person, always</div>
+      <div class="reassure-desc">No chatbots, no phone menus. When you call, a human picks up.</div>
+    </div>
+    <div class="reassure-card">
+      <div class="reassure-icon">💬</div>
+      <div class="reassure-title">Plain English, always</div>
+      <div class="reassure-desc">We explain everything clearly. No jargon, no tech-speak, ever.</div>
+    </div>
+    <div class="reassure-card">
+      <div class="reassure-icon">🕊️</div>
+      <div class="reassure-title">No pressure, ever</div>
+      <div class="reassure-desc">We'll never push you into anything. The pace is always yours.</div>
+    </div>
+  </div>
+
+</section>
+
+<!-- BOTTOM CTA -->
+<div class="cta-wrap">
+  <div class="cta-block">
+    <div class="cta-glow"></div>
+    <div class="section-eyebrow" style="display:inline-flex; margin-bottom:16px;">Let's have a chat</div>
+    <h2>Ready when you are.<br><em>No rush at all.</em></h2>
+    <p class="cta-sub">Give us a ring, or pick a time and we'll call you back.<br>A real person will answer — and there's absolutely no obligation.</p>
+    <a class="cta-phone" href="tel:+440000000000">0800 000 0000</a>
+    <p class="cta-hours">Mon – Sat, 9am – 6pm &nbsp;·&nbsp; Always free to call</p>
+    <div class="or-row"><span>OR</span></div>
+    <div class="cta-actions">
+      <a href="tel:+440000000000" class="btn-gold">📞 Call us now</a>
+      <button class="btn-ghost" onclick="openModal()">📅 Book a callback</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRUST BAR -->
+<div class="trust-bar">
+  <div class="trust-pills">
+    <span class="trust-pill">No jargon</span>
+    <span class="trust-pill">No hidden fees</span>
+    <span class="trust-pill">We come to you</span>
+    <span class="trust-pill">Cancel any time</span>
+    <span class="trust-pill">Free first chat</span>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <a href="#" class="nav-logo">Galax<span style="color:var(--gold)">IE</span></a>
+  <p>© 2026 GalaxIE Software Ltd. All rights reserved.</p>
+</footer>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="handleOverlay(event)">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" onclick="closeModal()" aria-label="Close">✕</button>
+    <div id="formView">
+      <div class="modal-badge">📅</div>
+      <h2 id="modalTitle">Book a free callback</h2>
+      <p class="modal-sub">Pick a day and time — we'll call you back, no charge, no commitment.</p>
+      <div class="field">
+        <label for="mName">Your name</label>
+        <input type="text" id="mName" placeholder="e.g. Sarah Johnson" autocomplete="name"/>
+      </div>
+      <div class="field">
+        <label for="mPhone">Best phone number</label>
+        <input type="tel" id="mPhone" placeholder="e.g. 07700 900 123" autocomplete="tel"/>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="mDate">Preferred day</label>
+          <input type="date" id="mDate"/>
+        </div>
+        <div class="field">
+          <label for="mTime">Preferred time</label>
+          <select id="mTime">
+            <option value="">— choose —</option>
+            <option>9:00 – 10:00 am</option><option>10:00 – 11:00 am</option>
+            <option>11:00 am – 12:00 pm</option><option>12:00 – 1:00 pm</option>
+            <option>1:00 – 2:00 pm</option><option>2:00 – 3:00 pm</option>
+            <option>3:00 – 4:00 pm</option><option>4:00 – 5:00 pm</option>
+            <option>5:00 – 6:00 pm</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="mBiz">About your business <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim)">(optional)</span></label>
+        <textarea id="mBiz" placeholder="e.g. I run a small hair salon and want more customers online…"></textarea>
+      </div>
+      <button class="btn-submit" onclick="submitForm()">Book my free callback →</button>
+    </div>
+    <div class="success-state" id="successView">
+      <div class="success-icon">🎉</div>
+      <h3>You're booked in!</h3>
+      <p>We'll call you at your chosen time. Really looking forward to it.<br><br>If anything changes, ring us on <strong>0800 000 0000</strong>.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ── Date min ── */
+  document.getElementById('mDate').setAttribute('min', new Date().toISOString().split('T')[0]);
+
+  /* ── Modal ── */
+  function openModal() {
+    document.getElementById('overlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => document.getElementById('mName').focus(), 120);
+  }
+  function closeModal() {
+    document.getElementById('overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function handleOverlay(e) { if (e.target === document.getElementById('overlay')) closeModal(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  function submitForm() {
+    const n = document.getElementById('mName').value.trim();
+    const p = document.getElementById('mPhone').value.trim();
+    const d = document.getElementById('mDate').value;
+    const t = document.getElementById('mTime').value;
+    if (!n || !p || !d || !t) { alert('Please fill in your name, phone number, preferred day and time.'); return; }
+    document.getElementById('formView').style.display = 'none';
+    document.getElementById('successView').style.display = 'block';
+  }
+
+  /* ── Scroll-reveal for cards & icons ── */
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        el.classList.add('visible');
+        // stagger icon after card
+        if (el.classList.contains('step-card')) {
+          const icon = el.closest('.step').querySelector('.icon-bubble');
+          if (icon) setTimeout(() => icon.classList.add('visible'), 120);
+        }
+        observer.unobserve(el);
+      }
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.step-card').forEach(el => observer.observe(el));
+  document.querySelectorAll('.reassure-card').forEach(el => observer.observe(el));
+
+  /* ── Animated winding path ── */
+  function initPath() {
+    const journey = document.getElementById('journey');
+    const container = document.getElementById('pathContainer');
+    const svg = document.getElementById('pathSvg');
+    const track = document.getElementById('pathTrack');
+    const drawn = document.getElementById('pathDrawn');
+
+    const icons = Array.from(journey.querySelectorAll('.icon-bubble'));
+    if (!icons.length || window.innerWidth < 661) return;
+
+    const journeyRect = journey.getBoundingClientRect();
+    const containerTop = journeyRect.top + window.scrollY;
+
+    // Collect icon centre positions relative to journey
+    const points = icons.map(ic => {
+      const r = ic.getBoundingClientRect();
+      return {
+        x: 40, // centred in the 80px container
+        y: (r.top + window.scrollY - containerTop) + r.height / 2
+      };
+    });
+
+    const totalH = points[points.length - 1].y + 40;
+    container.style.height = totalH + 'px';
+    svg.setAttribute('viewBox', `0 0 80 ${totalH}`);
+    svg.setAttribute('height', totalH);
+
+    // Build a smooth SVG path through the points
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      const prev = points[i - 1], curr = points[i];
+      const cx = prev.x, cy = (prev.y + curr.y) / 2;
+      d += ` C ${cx} ${cy}, ${curr.x} ${cy}, ${curr.x} ${curr.y}`;
+    }
+    track.setAttribute('d', d);
+    drawn.setAttribute('d', d);
+
+    // Measure total path length and set dash
+    const length = drawn.getTotalLength();
+    drawn.style.strokeDasharray = length;
+    drawn.style.strokeDashoffset = length;
+
+    // Drive offset from scroll
+    function updatePath() {
+      const scrolled = window.scrollY + window.innerHeight * 0.65;
+      const start = containerTop + points[0].y;
+      const end   = containerTop + points[points.length - 1].y;
+      const progress = Math.max(0, Math.min(1, (scrolled - start) / (end - start)));
+      drawn.style.strokeDashoffset = length * (1 - progress);
+    }
+
+    window.addEventListener('scroll', updatePath, { passive: true });
+    updatePath();
+  }
+
+  // Run after fonts/layout settle
+  window.addEventListener('load', () => setTimeout(initPath, 200));
+  window.addEventListener('resize', () => setTimeout(initPath, 200));
+</script>
+
+</body>
+</html>
