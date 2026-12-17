@@ -1,4 +1,4 @@
-{"harness": "2.0", "platform": "android", "name": "Notes and Todos", "prompt": "A simple note + todo list with reminder option. Change: I should be able to create a list, like grocery. I should be able to edit the list",
+{"harness": "2.0", "platform": "android", "name": "Notes and Todos", "prompt": "A simple note + todo list with reminder option. Change: I should be able to create a list, like grocery. I should be able to edit the list. Change: If I type /list the widget should allow me to add numbered list. This item should collapse or expand on click of its name.",
 "look": {"level": 3, "style": "Next reminder tag", "move": "tag", "idea": "What is left to do and what is next", "hero": "Count of open todos", "archetype": "color-coded list", "palette": "light yellow", "type": "Bold count, Medium rows, Bold time tags"},
 "hosts": [], "connector": null,
 "input": {"action": "add", "hint": "Type here ('at 6pm' sets a reminder)", "sample": "Call mom at 6pm", "share": true},

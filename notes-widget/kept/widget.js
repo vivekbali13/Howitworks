@@ -1,4 +1,4 @@
-// Lists of notes and todos with reminder times. Type "Call mom at 6pm" to give an item a time.
+// Lists of notes and todos with reminder times. Type "Call mom at 6pm" to give an item a time, "/list Trip: tickets, bag" for a numbered list that folds.
 const M = Modifier, P = ColorProvider;
 const K = { ground: P("#F3D350", "#2F2601"), ink: P("#261F01", "#F7F2DF"), soft: P("#564802", "#C4BDA1"), muted: P("#5B4C02", "#B1AA8A"), box: P("#E6C103", "#403400"),
   line: P("#9B862E", "#7B7455"), accent: P("#564700", "#E2C65B"), onAccent: P("#FFFFFF", "#2F2601"), track: P("#C8AD3F", "#5F5736") };
@@ -62,6 +62,9 @@ const listsOf = s => s.lists ?? [{ id: 0, name: "Notes" }];
 const curOf = s => listsOf(s).find(l => l.id === s.cur) ?? listsOf(s)[0];
 const inList = (s, id) => s.items.filter(i => (i.list ?? 0) === id);
 const NAME_MAX = 20;
+// NUMBERED LISTS. A group item ({group: true, open}) holds items with {parent: its id}, numbered in the order they came.
+const splitKids = text => text.split(",").map(t => t.trim()).filter(Boolean);
+const kidsOf = (items, g) => items.filter(k => k.parent === g.id).sort((a, b) => a.id - b.id);
 
 widget = {
   initialState: { items: [], next: 1, lists: null, cur: 0 },
@@ -81,11 +84,29 @@ widget = {
       }
       if (a?.edit) {   // the sheet of an item: what is typed replaces it
         if (!text) throw new Error("Type the new text");
+        const target = s.items.find(i => i.id === a.edit);
+        if (!target) throw new Error("That item is gone");
         text = text.replace(/^note:\s*/i, "");
-        const { words, at } = parse(text, ctx);
+        const { words, at } = target.parent || target.group ? { words: text, at: null } : parse(text, ctx);
         s.items = s.items.map(i => (i.id === a.edit ? { ...i, words, at: at ?? null } : i)); return;
       }
       if (isFull(s)) throw new Error("The lists are full");
+      if (a?.into) {   // the + of a numbered list: 1 item, or several split by commas
+        const g = s.items.find(i => i.id === a.into);
+        if (!g) throw new Error("That list is gone");
+        const kids = splitKids(text);
+        if (!kids.length) throw new Error("Type an item");
+        s.items = [...s.items.map(i => (i.id === g.id ? { ...i, open: true } : i)), ...kids.map(words => ({ id: s.next++, words, parent: g.id, done: false, at: null, list: g.list ?? 0 }))];
+        return;
+      }
+      const lm = text.match(/^\/list\b\s*([\s\S]*)$/i);
+      if (lm) {   // "/list Trip" or "/list Trip: tickets, bag, charger"
+        const cut = lm[1].indexOf(":"), name = (cut < 0 ? lm[1] : lm[1].slice(0, cut)).trim() || "List", kids = cut < 0 ? [] : splitKids(lm[1].slice(cut + 1));
+        if (s.items.length + 1 + kids.length > 100) throw new Error("The lists are full");
+        const gid = s.next++, list = curOf(s).id;
+        s.items = [...s.items, { id: gid, words: name, group: true, open: true, done: false, at: null, list }, ...kids.map(words => ({ id: s.next++, words, parent: gid, done: false, at: null, list }))];
+        return;
+      }
       let note = false;
       if (/^note:\s*/i.test(text)) { note = true; text = text.replace(/^note:\s*/i, ""); }
       if (!text) throw new Error("Type a task or a note");
@@ -93,12 +114,15 @@ widget = {
       s.items = [...s.items, { id: s.next++, words, note, at: at ?? null, done: false, list: curOf(s).id }];
     },
     toggle(ctx, a) { ctx.state.items = ctx.state.items.map(i => (i.id === a.id ? { ...i, done: !i.done } : i)); },
-    remove(ctx, a) { ctx.state.items = ctx.state.items.filter(i => i.id !== a.id); },
-    clear(ctx) {   // takes away the ticked items of this list; an empty list that is not the only one goes itself
-      const s = ctx.state, cur = curOf(s), mine = inList(s, cur.id);
-      if (mine.some(i => i.done)) { s.items = s.items.filter(i => !(i.done && (i.list ?? 0) === cur.id)); return; }
+    fold(ctx, a) { ctx.state.items = ctx.state.items.map(i => (i.id === a.id ? { ...i, open: !i.open } : i)); },
+    remove(ctx, a) { ctx.state.items = ctx.state.items.filter(i => i.id !== a.id && i.parent !== a.id); },
+    clear(ctx) {   // takes away the ticked items of this list and numbered lists left empty; an empty list that is not the only one goes itself
+      const s = ctx.state, cur = curOf(s), mine = i => (i.list ?? 0) === cur.id;
+      let items = s.items.filter(i => !(mine(i) && i.done && !i.group));
+      items = items.filter(i => !(mine(i) && i.group && !items.some(k => k.parent === i.id)));
+      if (items.length !== s.items.length) { s.items = items; return; }
       const lists = listsOf(s);
-      if (!mine.length && lists.length > 1) { const rest = lists.filter(l => l.id !== cur.id); s.lists = rest; s.cur = rest[Math.max(0, lists.indexOf(cur) - 1)].id; }
+      if (!s.items.some(mine) && lists.length > 1) { const rest = lists.filter(l => l.id !== cur.id); s.lists = rest; s.cur = rest[Math.max(0, lists.indexOf(cur) - 1)].id; }
     },
     nextList(ctx) { const lists = listsOf(ctx.state), i = lists.indexOf(curOf(ctx.state)); ctx.state.cur = lists[(i + 1) % lists.length].id; },
   },
@@ -111,12 +135,16 @@ widget = {
   render(ctx) {
     const W = ctx.width, H = ctx.height, E = edge(ctx), size = ctx.size, small = size === "small", flat = H < 160 && size === "wide";
     const s = ctx.state, lists = listsOf(s), cur = curOf(s), many = lists.length > 1;
-    const all = order(inList(s, cur.id)), full = isFull(s), now = ctx.now;
-    const todos = all.filter(i => !i.note), left = todos.filter(i => !i.done).length, notes = all.length - todos.length, anyDone = todos.some(i => i.done);
-    const dropList = !anyDone && !all.length && many, canClear = anyDone || dropList;
-    const nextAt = Math.min(...all.filter(i => !i.done && !i.note && i.at && i.at > now).map(i => i.at));
+    const mine = inList(s, cur.id), full = isFull(s), now = ctx.now;
+    // The rows in view: items and numbered lists in order, and the items of each open numbered list under it.
+    const rows = order(mine.filter(i => !i.parent)).flatMap(i => (i.group ? [{ i, kind: "head" }, ...(i.open ? kidsOf(mine, i).map((k, n) => ({ i: k, kind: "kid", n: n + 1 })) : [])] : [{ i, kind: "item" }]));
+    const todos = mine.filter(i => !i.note && !i.group), left = todos.filter(i => !i.done).length, notes = mine.filter(i => i.note).length, anyDone = todos.some(i => i.done);
+    const emptyGroup = mine.some(g => g.group && !mine.some(k => k.parent === g.id));
+    const dropList = !mine.length && many, canClear = anyDone || emptyGroup || dropList;
+    const plain = mine.filter(i => !i.group && !i.parent);
+    const nextAt = Math.min(...plain.filter(i => !i.done && !i.note && i.at && i.at > now).map(i => i.at));
     const isDue = i => !i.done && i.at && i.at <= now, isLit = i => isDue(i) || (!i.done && i.at === nextAt);
-    const value = left ? left + " to do" : notes && !todos.length ? count(notes, "note") : todos.length ? "All done" : "All clear";
+    const value = full ? "Full" : left ? left + " to do" : notes && !todos.length ? count(notes, "note") : todos.length ? "All done" : "All clear";
     const add = disc("add", full ? "Full" : "Add", action("add"), K.accent, K.onAccent, M, 40, !full);
     const clear = IconButton(M.size(40), { onClick: action("clear"), enabled: canClear }, Icon(dropList ? "trash" : "broom", M.size(20), { tint: canClear ? K.ink : K.muted, contentDescription: dropList ? "Delete list" : "Clear done" }));
     const headW = size === "wide" ? (W >= 340 ? Math.round(W * 0.42) : 120) : W;
@@ -127,28 +155,39 @@ widget = {
       say(cur.name, fs, FontWeight.SemiBold, K.soft, M.weight(1, false), { maxLines: 2, autoSize: TextAutoSize.StepBased({ minFontSize: 11, maxFontSize: fs }) }), Icon("caretDown", M.size(16), { tint: K.soft, contentDescription: "Lists" }));
     const cycle = IconButton(M.size(40), { onClick: action("nextList"), enabled: many }, Icon("arrowsClockwise", M.size(20), { tint: many ? K.ink : K.muted, contentDescription: "Next list" }));
 
-    const row = (i, k) => {
-      const lit = isLit(i), due = isDue(i), t = i.at ? (due ? "Due " + when(i.at, ctx) : when(i.at, ctx)) : null;
+    const headRow = (g, k, pos) => {
+      const kids = kidsOf(mine, g), got = kids.filter(x => x.done).length;
+      return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) },
+        Row(M.weight(1).fillMaxHeight().clickable(action("fold", { id: g.id })).semantics({ contentDescription: (g.open ? "Collapse" : "Expand") + ", row " + pos }),
+          { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(6) },
+          Box(M.size(26, 44), { contentAlignment: Alignment.CenterStart }, Icon(g.open ? "caretDown" : "caretRight", M.size(20), { tint: K.ink, bold: true })),
+          say(g.words, 15, FontWeight.Bold, K.ink, M.weight(1), { maxLines: 2 }),
+          kids.length ? say(got + "/" + kids.length, 13, FontWeight.Normal, K.soft, M, { fontFeatureSettings: "tnum" }) : null),
+        IconButton(M.size(40), { onClick: action("add", { into: g.id }), enabled: !full }, Icon("add", M.size(20), { tint: K.ink, contentDescription: "Add to row " + pos })));
+    };
+    const row = (r, k, pos) => {
+      if (r.kind === "head") return headRow(r.i, k, pos);
+      const i = r.i, kid = r.kind === "kid", lit = !kid && isLit(i), due = !kid && isDue(i), t = !kid && i.at ? (due ? "Due " + when(i.at, ctx) : when(i.at, ctx)) : null;
       const mark = i.note ? Box(M.size(32, 44), { contentAlignment: Alignment.CenterStart }, Icon("note", M.size(20), { tint: K.soft, contentDescription: "Note" }))
         : Box(M.size(32, 44).toggleable(i.done, action("toggle", { id: i.id })), { contentAlignment: Alignment.CenterStart },
-          tick(i.done, K.soft, K.accent, K.onAccent, (i.done ? "Done" : "Not done") + ", " + (all.indexOf(i) + 1) + " of " + all.length));
-      const words = say(i.words, 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
-      const tap = M.weight(1).fillMaxHeight().clickable(action("add", { edit: i.id })).semantics({ contentDescription: "Edit " + (all.indexOf(i) + 1) + " of " + all.length + ", " + i.words + (t ? ", " + t : "") });
+          tick(i.done, K.soft, K.accent, K.onAccent, (i.done ? "Done" : "Not done") + ", row " + pos + " of " + rows.length));
+      const words = say((kid ? r.n + ". " : "") + i.words, 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
+      const tap = M.weight(1).fillMaxHeight().clickable(action("add", { edit: i.id })).semantics({ contentDescription: "Edit row " + pos + " of " + rows.length });
       const body = roomy || !t ? Column(tap, { verticalArrangement: Arrangement.Center }, words) : Column(tap, { verticalArrangement: Arrangement.spacedBy(2, Alignment.CenterVertically) }, words,
         say(t, 13, lit ? FontWeight.Bold : FontWeight.Normal, lit ? K.accent : K.muted));
       const end = [roomy && t ? tag(K, t, tagW, lit && !i.done) : null,
         i.note ? IconButton(M.size(36), { onClick: action("remove", { id: i.id }) }, Icon("x", M.size(20), { tint: K.soft, contentDescription: "Delete note" })) : null];
-      return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { horizontalArrangement: Arrangement.spacedBy(6), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
+      return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ start: kid && !narrow ? 12 : 0 }), { horizontalArrangement: Arrangement.spacedBy(6), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
     };
     const pitch = roomy ? 52 : 72;
-    const list = (m, room) => { const k = fits(room, pitch, ctx); return LazyColumn(m, items(all, { key: i => i.id }, i => row(i, k))); };
+    const list = (m, room) => { const k = fits(room, pitch, ctx); return LazyColumn(m, itemsIndexed(rows, { key: (n, r) => r.i.id }, (n, r) => row(r, k, n + 1))); };
     const today = sayDay(dayOf(now, ctx.timeZone), ctx.locale);
     const empty = (m, roomH) => small ? Box(m.fillMaxWidth(), { contentAlignment: Alignment.CenterStart }, Icon("checklist", M.fillMaxHeight().aspectRatio(1), { tint: K.soft, contentDescription: "Empty list" })) : well(K, m, { verticalArrangement: roomH > 300 ? Arrangement.SpaceEvenly : Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally },
       roomH > 120 ? Icon("checklist", roomH > 300 ? M.size(48) : M.weight(1).fillMaxWidth(), { tint: K.ink }) : null, roomH > 120 && roomH <= 300 ? Spacer(M.height(8)) : null,
       say("Empty list", flat || narrow || listW < 140 ? 13 : 15, FontWeight.SemiBold, K.ink, M, { maxLines: 2, textAlign: TextAlign.Center }),
       roomH > 300 ? say(count(lists.length, "list"), 13, FontWeight.Normal, K.soft, M, { textAlign: TextAlign.Center }) : null);
-    const body = (m, room) => (all.length ? list(m, room) : empty(m, room));
-    const nextItem = all.find(i => !i.done && !i.note && (i.at === nextAt || isDue(i)));
+    const body = (m, room) => (rows.length ? list(m, room) : empty(m, room));
+    const nextItem = plain.find(i => !i.done && !i.note && (i.at === nextAt || isDue(i)));
     const nextTime = nextItem ? (isDue(nextItem) ? "Due" : when(nextItem.at, ctx)) : null;
 
     if (flat) return Surface({ color: K.ground, contentColor: K.ink }, Row(M.fillMaxSize().padding({ horizontal: E, vertical: 8 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
