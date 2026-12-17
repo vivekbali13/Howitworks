@@ -31,20 +31,46 @@ const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d 
 const offsetAt = (t, zone) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(t))) p[type] = +value; return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(t / 60000) * 60000; };
 const wallTime = (day, h, min, zone) => { const guess = day * DAY + (h * 60 + min) * 60000; const first = guess - offsetAt(guess, zone); return guess - offsetAt(first, zone); };
 
-// "Call mom at 6pm", "Pay rent tomorrow at 9", "Gym @ 18:30" -> words and a time
-const TIME = /\s+(?:(tomorrow|tmrw)\s+)?(?:at|@)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$/i;
+// TIMES IN WORDS -> the words and a time. "Call mom at 6pm", "remind me to call at 3 o'clock", "bank in 30 minutes",
+// "pay rent tomorrow at 9", "dinner tonight at 8", "gym on Friday 7am", "lunch at noon", "Gym @ 18:30". With no time: no reminder.
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const END = "(?=[\\s,.!?])";
+const RE_REL = new RegExp("\\s(?:in|after)\\s+(half an|an?|\\d+(?:\\.\\d+)?)\\s*(minutes?|mins?|hours?|hrs?)" + END, "i");
+const RE_DAY = new RegExp("\\s(?:on\\s+)?(today|tonight|tomorrow|tmrw|this\\s+(?:morning|afternoon|evening)|" + WEEKDAYS.join("|") + ")" + END, "i");
+const RE_NOON = new RegExp("\\s(?:at\\s+)?(noon|midday|midnight)" + END, "i");
+const RE_TIME = new RegExp("\\s(?:(?:at|@|by)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?|o'?clock)?|(\\d{1,2})(?:[:.](\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?|o'?clock)|(\\d{1,2})[:.](\\d{2}))" + END, "i");
 const parse = (text, ctx) => {
-  const m = text.match(TIME);
-  if (!m) return { words: text.trim(), at: null };
-  let h = +m[2]; const min = +(m[3] ?? 0), ap = (m[4] ?? "").toLowerCase().replace(/\./g, "");
-  if (h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return { words: text.trim(), at: null };
-  if (ap === "pm" && h < 12) h += 12;
-  if (ap === "am" && h === 12) h = 0;
-  const today = dayOf(ctx.now, ctx.timeZone), words = text.slice(0, m.index).trim() || text.trim();
-  if (m[1]) return { words, at: wallTime(today + 1, h, min, ctx.timeZone) };
-  const tries = [];
-  for (const d of [today, today + 1]) { tries.push(wallTime(d, h, min, ctx.timeZone)); if (!ap && h >= 1 && h < 12) tries.push(wallTime(d, h + 12, min, ctx.timeZone)); }
-  return { words, at: tries.filter(t => t > ctx.now).sort((a, b) => a - b)[0] };
+  const orig = text.trim(), lead = orig.replace(/^(?:please\s+)?(?:remind me(?:\s+to)?|reminder(?:\s+to)?|don'?t forget(?:\s+to)?)\s+/i, "");
+  let t = " " + lead + " ";
+  const cut = re => { const m = t.match(re); if (m) t = t.slice(0, m.index) + " " + t.slice(m.index + m[0].length); return m; };
+  const tidy = () => t.replace(/\s+/g, " ").trim().replace(/(?:\s+(?:at|on|by|for|in))+$/i, "").replace(/^[,.\s]+|[,.\s]+$/g, "") || lead || orig;
+  const now = ctx.now, zone = ctx.timeZone, today = dayOf(now, zone);
+  const rel = cut(RE_REL);
+  if (rel) {
+    const n = /^half/i.test(rel[1]) ? 0.5 : /^an?$/i.test(rel[1]) ? 1 : +rel[1], unit = /^h/i.test(rel[2]) ? 3600000 : 60000;
+    return { words: tidy(), at: Math.ceil((now + n * unit) / 60000) * 60000 };
+  }
+  const d = cut(RE_DAY), noon = cut(RE_NOON), tm = noon ? null : cut(RE_TIME);
+  if (!noon && !tm) return { words: lead || orig, at: null };
+  let h, min, ap = "";
+  if (noon) { h = /midnight/i.test(noon[1]) ? 0 : 12; min = 0; ap = "set"; }
+  else {
+    h = +(tm[1] ?? tm[4] ?? tm[7]); min = +(tm[2] ?? tm[5] ?? tm[8] ?? 0);
+    const raw = (tm[3] ?? tm[6] ?? "").toLowerCase().replace(/[.\s]/g, "");
+    ap = raw.startsWith("a") ? "am" : raw.startsWith("p") ? "pm" : "";
+    if (h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return { words: lead || orig, at: null };
+    const word = (d?.[1] ?? "").toLowerCase();
+    if (!ap && h >= 1 && h < 12 && /tonight|afternoon|evening/.test(word)) ap = "pm";
+    if (!ap && /morning/.test(word)) ap = "am";
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+  }
+  const word = (d?.[1] ?? "").toLowerCase(), wd = WEEKDAYS.indexOf(word), weekdayToday = new Date(today * DAY).getUTCDay();
+  const days = !d ? [today, today + 1] : /tomorrow|tmrw/.test(word) ? [today + 1] : wd >= 0 ? [today + (wd - weekdayToday + 7) % 7, today + (wd - weekdayToday + 7) % 7 + 7] : [today];
+  // With no am or pm: 3 could be 3 am or 3 pm. With no day the next one comes first; with a day, 1 to 6 is afternoon and 7 to 11 morning.
+  const hours = ap || h === 0 || h >= 12 ? [h] : d ? [h < 7 ? h + 12 : h] : [h, h + 12];
+  const tries = days.flatMap(day => hours.map(hh => wallTime(day, hh, min, zone))).filter(x => x > now).sort((a, b) => a - b);
+  return { words: tidy(), at: tries[0] ?? null };
 };
 
 const sizeOf = s => unescape(encodeURIComponent(JSON.stringify(s))).length;
@@ -163,7 +189,8 @@ widget = {
     const plain = mine.filter(i => !i.group && !i.parent);
     const nextAt = Math.min(...plain.filter(i => !i.done && !i.note && i.at && i.at > now).map(i => i.at));
     const isDue = i => !i.done && i.at && i.at <= now, isLit = i => isDue(i) || (!i.done && i.at === nextAt);
-    const value = full ? "Full" : left ? left + " to do" : notes && !todos.length ? count(notes, "note") : todos.length ? "All done" : "All clear";
+    const dueN = plain.filter(i => !i.note && isDue(i)).length;   // the widget's own alert: a reminder that has come shows on top
+    const value = full ? "Full" : dueN ? dueN + " due now" : left ? left + " to do" : notes && !todos.length ? count(notes, "note") : todos.length ? "All done" : "All clear";
     const add = disc("add", full ? "Full" : "Add", action("add"), K.accent, K.onAccent, M, 40, !full);
     const clear = IconButton(M.size(40), { onClick: action("clear"), enabled: canClear }, Icon(dropList ? "trash" : "broom", M.size(20), { tint: canClear ? K.ink : K.muted, contentDescription: dropList ? "Delete list" : "Clear done" }));
     const headW = size === "wide" ? (W >= 340 ? Math.round(W * 0.42) : 120) : W;
