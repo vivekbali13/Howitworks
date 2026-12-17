@@ -7,9 +7,12 @@ const THEMES = {
   Green: { ground: ["#D4F0DC", "#102A1A"], ink: ["#0E2617", "#E6F5EA"], soft: ["#2E5A3C", "#B3D1BC"], muted: ["#335F41", "#A2C2AB"], box: ["#B5E3C3", "#1A3D27"], line: ["#5F8F6D", "#5F8A6C"], accent: ["#1E6B3A", "#8FDCA6"], onAccent: ["#FFFFFF", "#102A1A"], track: ["#8CC9A0", "#355A41"] },
   Pink: { ground: ["#FBDDE6", "#3A1420"], ink: ["#2E0C17", "#FBE9EF"], soft: ["#6A2E40", "#E0B6C3"], muted: ["#6E3245", "#D2A5B3"], box: ["#F5BFD0", "#55202F"], line: ["#A8697D", "#9C6676"], accent: ["#9A2149", "#FFB0C8"], onAccent: ["#FFFFFF", "#3A1420"], track: ["#E59AB3", "#6E3647"] },
 };
-const THEME_NAMES = Object.keys(THEMES), OPACITY = [100, 85, 70], DENSITY = ["Standard", "Cosy", "Roomy"];
-const lookOf = s => ({ theme: THEMES[s.look?.theme] ? s.look.theme : "Yellow", opacity: OPACITY.includes(s.look?.opacity) ? s.look.opacity : 100, density: DENSITY.includes(s.look?.density) ? s.look.density : "Standard" });
-const makeK = look => { const t = THEMES[look.theme], o = {}; for (const [k, [d, n]] of Object.entries(t)) o[k] = k === "ground" && look.opacity < 100 ? P(Color(d).copy({ alpha: look.opacity / 100 }), Color(n).copy({ alpha: look.opacity / 100 })) : P(d, n); return o; };
+// SHADE: Android paints its own solid layer behind every widget, so a see-through ground shows that layer, not the wallpaper.
+// In its place the ground fades toward white by day and toward black by night.
+const THEME_NAMES = Object.keys(THEMES), SHADES = { Full: 0, Light: 0.45, Lighter: 0.75 }, SHADE_NAMES = Object.keys(SHADES), DENSITY = ["Standard", "Cosy", "Roomy"];
+const lookOf = s => ({ theme: THEMES[s.look?.theme] ? s.look.theme : "Yellow", shade: SHADES[s.look?.shade] !== undefined ? s.look.shade : "Full", density: DENSITY.includes(s.look?.density) ? s.look.density : "Standard" });
+const mix = (hex, to, f) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - f) + to * f).toString(16).padStart(2, "0")).join("").toUpperCase();
+const makeK = look => { const t = THEMES[look.theme], f = SHADES[look.shade], o = {}; for (const [k, [d, n]] of Object.entries(t)) o[k] = k === "ground" && f ? P(mix(d, 255, f), mix(n, 0, f * 0.6)) : P(d, n); return o; };
 let K = makeK(lookOf({}));
 
 // SYSTEM
@@ -76,8 +79,8 @@ const parse = (text, ctx) => {
   }
   const word = (d?.[1] ?? "").toLowerCase(), wd = WEEKDAYS.indexOf(word), weekdayToday = new Date(today * DAY).getUTCDay();
   const days = !d ? [today, today + 1] : /tomorrow|tmrw/.test(word) ? [today + 1] : wd >= 0 ? [today + (wd - weekdayToday + 7) % 7, today + (wd - weekdayToday + 7) % 7 + 7] : [today];
-  // With no am or pm: 3 could be 3 am or 3 pm. With no day the next one comes first; with a day, 1 to 6 is afternoon and 7 to 11 morning.
-  const hours = ap || h === 0 || h >= 12 ? [h] : d ? [h < 7 ? h + 12 : h] : [h, h + 12];
+  // With no am or pm: 1 to 6 is afternoon (nobody means 3 am), 7 to 11 is the next of morning or evening, or morning when a day is named.
+  const hours = ap || h === 0 || h >= 12 ? [h] : h < 7 ? [h + 12] : d ? [h] : [h, h + 12];
   const tries = days.flatMap(day => hours.map(hh => wallTime(day, hh, min, zone))).filter(x => x > now).sort((a, b) => a - b);
   return { words: tidy(), at: tries[0] ?? null };
 };
@@ -181,7 +184,7 @@ widget = {
     // SETTINGS: open for the size that was tapped; each button moves to the next choice.
     settings(ctx) { ctx.state.settingsFor = ctx.state.settingsFor === ctx.size ? null : ctx.size; },
     setTheme(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, theme: THEME_NAMES[(THEME_NAMES.indexOf(l.theme) + 1) % THEME_NAMES.length] }; },
-    setOpacity(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, opacity: OPACITY[(OPACITY.indexOf(l.opacity) + 1) % OPACITY.length] }; },
+    setShade(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, shade: SHADE_NAMES[(SHADE_NAMES.indexOf(l.shade) + 1) % SHADE_NAMES.length] }; },
     setDensity(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, density: DENSITY[(DENSITY.indexOf(l.density) + 1) % DENSITY.length] }; },
     nextList(ctx) { const lists = listsOf(ctx.state), i = lists.indexOf(curOf(ctx.state)); ctx.state.cur = lists[(i + 1) % lists.length].id; },
   },
@@ -190,7 +193,7 @@ widget = {
     const soon = ctx.state.items.filter(i => !i.done && i.at && i.at > ctx.now && i.at < ctx.now + 3 * 3600000).map(i => ({ at: i.at, state: {} }));
     return [...soon, ...midnights(ctx.now, 1).filter(e => e.at < ctx.now + 3 * 3600000)].sort((a, b) => a.at - b.at).filter((e, i, l) => !i || e.at !== l[i - 1].at).slice(0, 3);
   },
-  leftOut: { small: ["clear", "nextList", "settings", "setTheme", "setOpacity", "setDensity"], tall: ["nextList"], wide: ["nextList", "settings", "setTheme", "setOpacity", "setDensity"] },
+  leftOut: { small: ["clear", "nextList", "settings", "setTheme", "setShade", "setDensity"], tall: ["nextList"], wide: ["nextList", "settings", "setTheme", "setShade", "setDensity"] },
   render(ctx) {
     const W = ctx.width, H = ctx.height, E = edge(ctx), size = ctx.size, small = size === "small", flat = H < 160 && size === "wide";
     const s = ctx.state, lists = listsOf(s), cur = curOf(s), many = lists.length > 1, look = lookOf(s);
@@ -236,7 +239,7 @@ widget = {
       const words = say((kid ? r.n + ". " : "") + i.words, cosy ? 13 : 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
       const tap = M.weight(1).fillMaxHeight().clickable(action("add", { edit: i.id })).semantics({ contentDescription: "Edit row " + pos + " of " + rows.length });
       const body = roomy || !t ? Column(tap, { verticalArrangement: Arrangement.Center }, words) : Column(tap, { verticalArrangement: Arrangement.spacedBy(2, Alignment.CenterVertically) }, words,
-        say(t, 13, lit ? FontWeight.Bold : FontWeight.Normal, lit ? K.accent : K.muted));
+        say(t, 13, lit ? FontWeight.Bold : FontWeight.Normal, lit ? K.accent : K.muted, M, { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }));
       const end = [roomy && t ? tag(K, t, tagW, lit && !i.done) : null,
         i.note ? IconButton(M.size(Math.min(36, btnS)), { onClick: action("remove", { id: i.id }) }, Icon("x", M.size(20), { tint: K.soft, contentDescription: "Delete note" })) : null];
       return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ start: kid && !narrow ? 12 : 0 }), { horizontalArrangement: Arrangement.spacedBy(6), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
@@ -249,7 +252,7 @@ widget = {
     const list = (m, room) => { const k = rowsIn(room); return LazyColumn(m, itemsIndexed(rows, { key: (n, r) => r.i.id }, (n, r) => row(r, k, n + 1))); };
     const gear = IconButton(M.size(40).background(setOpen ? K.accent : Color.Transparent, CircleShape), { onClick: action("settings") },
       Icon("settings", M.size(20), { tint: setOpen ? K.onAccent : K.ink, contentDescription: setOpen ? "Close settings" : "Settings" }));
-    const choices = [["Color", look.theme, "setTheme"], ["Opacity", look.opacity + "%", "setOpacity"], ["Spacing", look.density, "setDensity"]];
+    const choices = [["Color", look.theme, "setTheme"], ["Shade", look.shade, "setShade"], ["Spacing", look.density, "setDensity"]];
     const panel = (m, room) => { const k = Math.min(3, fits(room, 56, ctx)); return LazyColumn(m, items(choices, { key: c => c[0] }, ([name, value, act]) =>
       Box(M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ vertical: 4 }), { contentAlignment: Alignment.Center },
         Row(M.fillMaxSize().clip(RoundedCornerShape(12)).background(K.box).clickable(action(act)).padding({ horizontal: 12 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
