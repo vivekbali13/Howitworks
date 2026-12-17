@@ -1,0 +1,7 @@
+{"level": 3, "use": "personal", "core": "typed notes and todos, tick done, count left, reminder time on an item, next reminder", "asked": "none", "theme": null, "manner": null, "build": "groceries",
+"ideas": [
+{"name": "Sticky pad list", "body": "list: count head, rows with ring tick and reminder time", "move": "colors", "holds": "accent marks the next reminder row, count leads title", "own": false, "ground": "#FFF4C2 #F2E3A0 #B8860B, dark #2E2A16 #3D3820", "rows": "ring, text, bell time at end", "fit": 4, "calm": false},
+{"name": "Next reminder tag", "body": "next: a tag with the next reminder time, then rows", "move": "tag", "holds": "tag shows next reminder time and item, rows the rest", "own": false, "ground": "#EEF2FF #DCE3FA #3949AB, dark #151A2E #222A45", "rows": "ring, text, small time", "fit": 5, "calm": false},
+{"name": "Plain ink list", "body": "list: title with count, rows", "move": "keys", "holds": "count in title, rows items", "own": false, "ground": "#F6F6F4 #E8E8E4 #2E7D5B, dark #161816 #232623", "rows": "ring, text", "fit": 4, "calm": true},
+{"name": "Bell lane", "body": "list with a lane of the day marking reminder times", "move": "lane", "holds": "dots on the lane are reminder hours", "own": false, "ground": "#FDF0EC #F6DDD5 #C2410C, dark #2A1915 #3A231D", "rows": "ring, text, time", "fit": 3, "calm": false}
+]}

@@ -1,0 +1,5 @@
+{"harness": "2.0", "platform": "android", "name": "Notes and Todos", "prompt": "A simple note + todo list with reminder option.",
+"look": {"level": 3, "style": "Next reminder tag", "move": "tag", "idea": "What is left to do and what is next", "hero": "Count of open todos", "archetype": "color-coded list", "palette": "light yellow", "type": "Bold count, Medium rows, Bold time tags"},
+"hosts": [], "connector": null,
+"input": {"action": "add", "hint": "Todo, note: ..., or ... at 6pm", "sample": "Call mom at 6pm", "share": true},
+"updates": [{"kind": "clock", "origin": "inferred", "every": 60}]}
