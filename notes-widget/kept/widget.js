@@ -222,28 +222,30 @@ widget = {
       return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) },
         Row(M.weight(1).fillMaxHeight().clickable(action("fold", { id: g.id })).semantics({ contentDescription: (g.open ? "Collapse" : "Expand") + ", row " + pos }),
           { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(6) },
-          Box(M.size(26, 44), { contentAlignment: Alignment.CenterStart }, Icon(g.open ? "caretDown" : "caretRight", M.size(20), { tint: K.ink, bold: true })),
+          Box(M.size(26, markH), { contentAlignment: Alignment.CenterStart }, Icon(g.open ? "caretDown" : "caretRight", M.size(20), { tint: K.ink, bold: true })),
           say(g.words, 15, FontWeight.Bold, K.ink, M.weight(1), { maxLines: 2 }),
           kids.length ? say(got + "/" + kids.length, 13, FontWeight.Normal, K.soft, M, { fontFeatureSettings: "tnum" }) : null),
-        IconButton(M.size(40), { onClick: action("add", { into: g.id }), enabled: !full }, Icon("add", M.size(20), { tint: K.ink, contentDescription: "Add to row " + pos })));
+        IconButton(M.size(btnS), { onClick: action("add", { into: g.id }), enabled: !full }, Icon("add", M.size(20), { tint: K.ink, contentDescription: "Add to row " + pos })));
     };
     const row = (r, k, pos) => {
       if (r.kind === "head") return headRow(r.i, k, pos);
       const i = r.i, kid = r.kind === "kid", lit = !kid && isLit(i), due = !kid && isDue(i), t = !kid && i.at ? (due ? "Due " + when(i.at, ctx) : when(i.at, ctx)) : null;
-      const mark = i.note ? Box(M.size(32, 44), { contentAlignment: Alignment.CenterStart }, Icon("note", M.size(20), { tint: K.soft, contentDescription: "Note" }))
-        : Box(M.size(32, 44).toggleable(i.done, action("toggle", { id: i.id })), { contentAlignment: Alignment.CenterStart },
+      const mark = i.note ? Box(M.size(32, markH), { contentAlignment: Alignment.CenterStart }, Icon("note", M.size(20), { tint: K.soft, contentDescription: "Note" }))
+        : Box(M.size(32, markH).toggleable(i.done, action("toggle", { id: i.id })), { contentAlignment: Alignment.CenterStart },
           tick(i.done, K.soft, K.accent, K.onAccent, (i.done ? "Done" : "Not done") + ", row " + pos + " of " + rows.length));
-      const words = say((kid ? r.n + ". " : "") + i.words, 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
+      const words = say((kid ? r.n + ". " : "") + i.words, cosy ? 13 : 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
       const tap = M.weight(1).fillMaxHeight().clickable(action("add", { edit: i.id })).semantics({ contentDescription: "Edit row " + pos + " of " + rows.length });
       const body = roomy || !t ? Column(tap, { verticalArrangement: Arrangement.Center }, words) : Column(tap, { verticalArrangement: Arrangement.spacedBy(2, Alignment.CenterVertically) }, words,
         say(t, 13, lit ? FontWeight.Bold : FontWeight.Normal, lit ? K.accent : K.muted));
       const end = [roomy && t ? tag(K, t, tagW, lit && !i.done) : null,
-        i.note ? IconButton(M.size(36), { onClick: action("remove", { id: i.id }) }, Icon("x", M.size(20), { tint: K.soft, contentDescription: "Delete note" })) : null];
+        i.note ? IconButton(M.size(Math.min(36, btnS)), { onClick: action("remove", { id: i.id }) }, Icon("x", M.size(20), { tint: K.soft, contentDescription: "Delete note" })) : null];
       return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ start: kid && !narrow ? 12 : 0 }), { horizontalArrangement: Arrangement.spacedBy(6), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
     };
     // SPACING: rows closer together (Cosy) or further apart (Roomy). Cosy counts large text in full so nothing is cut.
-    const cosy = look.density === "Cosy", pitch = { Cosy: roomy ? 44 : 60, Standard: roomy ? 52 : 72, Roomy: roomy ? 62 : 84 }[look.density];
-    const rowsIn = room => (cosy ? Math.max(1, Math.floor(room / (pitch * Math.max(1, ctx.fontScale)))) : fits(room, pitch, ctx));
+    // Each step is one closer than before: Roomy is the old Standard, Standard the old Cosy, Cosy tighter with 13 sp text.
+    const cosy = look.density === "Cosy", pitch = { Cosy: roomy ? 38 : 52, Standard: roomy ? 44 : 60, Roomy: roomy ? 52 : 72 }[look.density];
+    const markH = Math.min(44, pitch - 2), btnS = pitch < 44 ? 34 : 40;   // tap areas that fit in the row
+    const rowsIn = room => Math.max(1, Math.floor(room / (pitch * Math.max(1, ctx.fontScale))));
     const list = (m, room) => { const k = rowsIn(room); return LazyColumn(m, itemsIndexed(rows, { key: (n, r) => r.i.id }, (n, r) => row(r, k, n + 1))); };
     const gear = IconButton(M.size(40).background(setOpen ? K.accent : Color.Transparent, CircleShape), { onClick: action("settings") },
       Icon("settings", M.size(20), { tint: setOpen ? K.onAccent : K.ink, contentDescription: setOpen ? "Close settings" : "Settings" }));
