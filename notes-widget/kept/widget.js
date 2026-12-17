@@ -63,7 +63,10 @@ const curOf = s => listsOf(s).find(l => l.id === s.cur) ?? listsOf(s)[0];
 const inList = (s, id) => s.items.filter(i => (i.list ?? 0) === id);
 const NAME_MAX = 20;
 // NUMBERED LISTS. A group item ({group: true, open}) holds items with {parent: its id}, numbered in the order they came.
-const splitKids = text => text.split(",").map(t => t.trim()).filter(Boolean);
+const splitKids = text => text.split(/\s*,\s*|\s+and\s+/i).map(t => t.trim().replace(/[.!?]+$/, "")).filter(Boolean);
+// SPOKEN WORDS. The keyboard's microphone types what is said: "remove milk", "new list Packing with socks and charger", "add eggs to Grocery".
+const norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+const findItem = (items, name) => { const n = norm(name), m = n.replace(/ list$/, ""); const all = items.filter(i => norm(i.words)); return all.find(i => norm(i.words) === n || norm(i.words) === m) ?? (m.length >= 3 ? all.find(i => norm(i.words).startsWith(m)) ?? all.find(i => norm(i.words).includes(m)) : undefined); };
 const kidsOf = (items, g) => items.filter(k => k.parent === g.id).sort((a, b) => a.id - b.id);
 
 widget = {
@@ -90,7 +93,22 @@ widget = {
         const { words, at } = target.parent || target.group ? { words: text, at: null } : parse(text, ctx);
         s.items = s.items.map(i => (i.id === a.edit ? { ...i, words, at: at ?? null } : i)); return;
       }
+      const said = text.replace(/[.!?]+$/, "").trim(), cur = curOf(s), here = s.items.filter(i => (i.list ?? 0) === cur.id);
+      const rm = !a?.into && said.match(/^(?:remove|delete|erase)\s+(?:the\s+)?(.+)$/i);
+      if (rm) {   // "remove milk", "delete milk and eggs", "remove the packing list". With no match the words are added as they are.
+        const hits = splitKids(rm[1]).map(n => findItem(here, n)).filter(Boolean);
+        if (hits.length) { const ids = new Set(hits.map(i => i.id)); s.items = s.items.filter(i => !ids.has(i.id) && !ids.has(i.parent)); return; }
+      }
       if (isFull(s)) throw new Error("The lists are full");
+      const to = !a?.into && said.match(/^add\s+(.+?)\s+(?:to|in|into)\s+(?:the\s+|my\s+)?(.+?)(?:\s+list)?$/i);
+      if (to) {   // "add eggs to Grocery": a numbered list here, or a list of that name
+        const kids = splitKids(to[1]), g = here.find(i => i.group && norm(i.words) === norm(to[2])), other = listsOf(s).find(l => norm(l.name) === norm(to[2]));
+        if (kids.length && s.items.length + kids.length <= 100 && (g || other)) {
+          if (g) s.items = [...s.items.map(i => (i.id === g.id ? { ...i, open: true } : i)), ...kids.map(words => ({ id: s.next++, words, parent: g.id, done: false, at: null, list: cur.id }))];
+          else { s.items = [...s.items, ...kids.map(words => ({ id: s.next++, words, note: false, at: null, done: false, list: other.id }))]; s.cur = other.id; }
+          return;
+        }
+      }
       if (a?.into) {   // the + of a numbered list: 1 item, or several split by commas
         const g = s.items.find(i => i.id === a.into);
         if (!g) throw new Error("That list is gone");
@@ -99,9 +117,10 @@ widget = {
         s.items = [...s.items.map(i => (i.id === g.id ? { ...i, open: true } : i)), ...kids.map(words => ({ id: s.next++, words, parent: g.id, done: false, at: null, list: g.list ?? 0 }))];
         return;
       }
-      const lm = text.match(/^\/list\b\s*([\s\S]*)$/i);
-      if (lm) {   // "/list Trip" or "/list Trip: tickets, bag, charger"
-        const cut = lm[1].indexOf(":"), name = (cut < 0 ? lm[1] : lm[1].slice(0, cut)).trim() || "List", kids = cut < 0 ? [] : splitKids(lm[1].slice(cut + 1));
+      const lm = said.match(/^(?:\/\s*list|slash list|(?:new|create(?: a)?|make(?: a)?|start(?: a)?) (?:numbered )?list)(?![\p{L}])[\s:,-]*(?:called |named )?([\s\S]*)$/iu);
+      if (lm) {   // "/list Trip: tickets, bag", "new list Trip with tickets, bag and charger"
+        const at = lm[1].search(/:|\s+with\s+/i), cut = at < 0 ? -1 : at, rest = cut < 0 ? "" : lm[1].slice(cut).replace(/^(:|\s+with\s+)/i, "");
+        const name = (cut < 0 ? lm[1] : lm[1].slice(0, cut)).trim().replace(/[.,]+$/, "") || "List", kids = cut < 0 ? [] : splitKids(rest);
         if (s.items.length + 1 + kids.length > 100) throw new Error("The lists are full");
         const gid = s.next++, list = curOf(s).id;
         s.items = [...s.items, { id: gid, words: name, group: true, open: true, done: false, at: null, list }, ...kids.map(words => ({ id: s.next++, words, parent: gid, done: false, at: null, list }))];
