@@ -1,4 +1,4 @@
-// Notes and todos with reminder times. Type "Call mom at 6pm" to give an item a time.
+// Lists of notes and todos with reminder times. Type "Call mom at 6pm" to give an item a time.
 const M = Modifier, P = ColorProvider;
 const K = { ground: P("#F3D350", "#2F2601"), ink: P("#261F01", "#F7F2DF"), soft: P("#564802", "#C4BDA1"), muted: P("#5B4C02", "#B1AA8A"), box: P("#E6C103", "#403400"),
   line: P("#9B862E", "#7B7455"), accent: P("#564700", "#E2C65B"), onAccent: P("#FFFFFF", "#2F2601"), track: P("#C8AD3F", "#5F5736") };
@@ -6,7 +6,6 @@ const K = { ground: P("#F3D350", "#2F2601"), ink: P("#261F01", "#F7F2DF"), soft:
 // SYSTEM
 const edge = ctx => (ctx.width < 150 || ctx.height < 130 ? 16 : 20);
 const say = (text, size, weight, color, m = M, more) => Text(String(text), m, { fontSize: size, fontWeight: weight, color, letterSpacing: 0, maxLines: 1, overflow: TextOverflow.Ellipsis, ...(more?.maxLines > 1 && size < 20 ? { lineHeight: size * 1.3 } : {}), ...more });
-const label = (K, text, icon, m = M) => Row(m, { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(6) }, icon ? Icon(icon, M.size(20), { tint: K.ink }) : null, say(text, 15, FontWeight.Normal, K.soft));
 const heroSize = (value, room, most = 34) => [48, 34, 28].find(s => s <= most && [...String(value)].reduce((w, c) => w + (/[a-z .,:]/.test(c) ? 0.52 : c > '\u2E7F' ? 1 : 0.6), 0) * s <= room * 0.92) ?? 20;
 const disc = (icon, says, onClick, fill, ink, m = M, size = 40, enabled = true) => FilledIconButton(m.size(size), { onClick, enabled, colors: IconButtonDefaults.filledIconButtonColors({ containerColor: fill, contentColor: ink }) }, Icon(icon, M.size(20), { bold: true, contentDescription: says }));
 const tick = (done, ring, fill, mark, says) => Box((done ? M.size(22).background(fill, CircleShape) : M.size(22).border(2, ring, CircleShape)).semantics({ contentDescription: says }), { contentAlignment: Alignment.Center }, done ? Icon("check", M.size(14), { tint: mark, bold: true }) : null);
@@ -27,7 +26,7 @@ const dayOf = (when, zone) => {
   return dayAt(p.year, p.month, p.day);
 };
 const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
-const midnights =(now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
+const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
 // The offset of a zone at a moment, in ms, and a wall clock time of a day in that zone as ms.
 const offsetAt = (t, zone) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(t))) p[type] = +value; return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(t / 60000) * 60000; };
 const wallTime = (day, h, min, zone) => { const guess = day * DAY + (h * 60 + min) * 60000; const first = guess - offsetAt(guess, zone); return guess - offsetAt(first, zone); };
@@ -58,60 +57,96 @@ const when = (at, ctx) => {
   if (days === 1) return "Tmrw " + t;
   return formatOf(ctx.locale, { timeZone: ctx.timeZone, weekday: "short" }).format(new Date(at)) + " " + t;
 };
+// LISTS. Items without a list belong to the first one, "Notes", so the items of the first version stay.
+const listsOf = s => s.lists ?? [{ id: 0, name: "Notes" }];
+const curOf = s => listsOf(s).find(l => l.id === s.cur) ?? listsOf(s)[0];
+const inList = (s, id) => s.items.filter(i => (i.list ?? 0) === id);
+const NAME_MAX = 20;
 
 widget = {
-  initialState: { items: [], next: 1 },
+  initialState: { items: [], next: 1, lists: null, cur: 0 },
   refreshMinutes: 60,
   actions: {
     add(ctx, a) {
-      if (isFull(ctx.state)) throw new Error("The list is full");
-      let text = String(a?.text ?? "").trim(), note = false;
+      const s = ctx.state;
+      let text = String(a?.text ?? "").trim();
+      if (a?.list) {   // the sheet of the list name: open a list by its name, or make a new one
+        if (!text) throw new Error("Type a list name");
+        if ([...text].length > NAME_MAX) throw new Error("Use " + NAME_MAX + " letters or fewer");
+        const lists = listsOf(s), found = lists.find(l => l.name.toLowerCase() === text.toLowerCase());
+        if (found) { s.cur = found.id; return; }
+        if (lists.length >= 12) throw new Error("12 lists at most");
+        const id = Math.max(...lists.map(l => l.id)) + 1;
+        s.lists = [...lists, { id, name: text }]; s.cur = id; return;
+      }
+      if (a?.edit) {   // the sheet of an item: what is typed replaces it
+        if (!text) throw new Error("Type the new text");
+        text = text.replace(/^note:\s*/i, "");
+        const { words, at } = parse(text, ctx);
+        s.items = s.items.map(i => (i.id === a.edit ? { ...i, words, at: at ?? null } : i)); return;
+      }
+      if (isFull(s)) throw new Error("The lists are full");
+      let note = false;
       if (/^note:\s*/i.test(text)) { note = true; text = text.replace(/^note:\s*/i, ""); }
       if (!text) throw new Error("Type a task or a note");
       const { words, at } = parse(text, ctx);
-      ctx.state.items = [...ctx.state.items, { id: ctx.state.next++, words, note, at: at ?? null, done: false }];
+      s.items = [...s.items, { id: s.next++, words, note, at: at ?? null, done: false, list: curOf(s).id }];
     },
     toggle(ctx, a) { ctx.state.items = ctx.state.items.map(i => (i.id === a.id ? { ...i, done: !i.done } : i)); },
     remove(ctx, a) { ctx.state.items = ctx.state.items.filter(i => i.id !== a.id); },
-    clear(ctx) { ctx.state.items = ctx.state.items.filter(i => !i.done); },
+    clear(ctx) {   // takes away the ticked items of this list; an empty list that is not the only one goes itself
+      const s = ctx.state, cur = curOf(s), mine = inList(s, cur.id);
+      if (mine.some(i => i.done)) { s.items = s.items.filter(i => !(i.done && (i.list ?? 0) === cur.id)); return; }
+      const lists = listsOf(s);
+      if (!mine.length && lists.length > 1) { const rest = lists.filter(l => l.id !== cur.id); s.lists = rest; s.cur = rest[Math.max(0, lists.indexOf(cur) - 1)].id; }
+    },
+    nextList(ctx) { const lists = listsOf(ctx.state), i = lists.indexOf(curOf(ctx.state)); ctx.state.cur = lists[(i + 1) % lists.length].id; },
   },
   timeline(ctx) {
     // Pictures with many rows are large: only the next 3 moments that change the look (a reminder comes due, a new day) within 3 hours.
     const soon = ctx.state.items.filter(i => !i.done && i.at && i.at > ctx.now && i.at < ctx.now + 3 * 3600000).map(i => ({ at: i.at, state: {} }));
     return [...soon, ...midnights(ctx.now, 1).filter(e => e.at < ctx.now + 3 * 3600000)].sort((a, b) => a.at - b.at).filter((e, i, l) => !i || e.at !== l[i - 1].at).slice(0, 3);
   },
-  leftOut: { small: ["clear"] },
+  leftOut: { small: ["clear", "nextList"], tall: ["nextList"], wide: ["nextList"] },
   render(ctx) {
     const W = ctx.width, H = ctx.height, E = edge(ctx), size = ctx.size, small = size === "small", flat = H < 160 && size === "wide";
-    const all = order(ctx.state.items), full = isFull(ctx.state), now = ctx.now;
+    const s = ctx.state, lists = listsOf(s), cur = curOf(s), many = lists.length > 1;
+    const all = order(inList(s, cur.id)), full = isFull(s), now = ctx.now;
     const todos = all.filter(i => !i.note), left = todos.filter(i => !i.done).length, notes = all.length - todos.length, anyDone = todos.some(i => i.done);
+    const dropList = !anyDone && !all.length && many, canClear = anyDone || dropList;
     const nextAt = Math.min(...all.filter(i => !i.done && !i.note && i.at && i.at > now).map(i => i.at));
     const isDue = i => !i.done && i.at && i.at <= now, isLit = i => isDue(i) || (!i.done && i.at === nextAt);
     const value = left ? left + " to do" : notes && !todos.length ? count(notes, "note") : todos.length ? "All done" : "All clear";
     const add = disc("add", full ? "Full" : "Add", action("add"), K.accent, K.onAccent, M, 40, !full);
-    const clear = IconButton(M.size(40), { onClick: action("clear"), enabled: anyDone }, Icon("broom", M.size(20), { tint: anyDone ? K.ink : K.muted, contentDescription: "Clear done" }));
+    const clear = IconButton(M.size(40), { onClick: action("clear"), enabled: canClear }, Icon(dropList ? "trash" : "broom", M.size(20), { tint: canClear ? K.ink : K.muted, contentDescription: dropList ? "Delete list" : "Clear done" }));
     const headW = size === "wide" ? (W >= 340 ? Math.round(W * 0.42) : 120) : W;
     const listW = flat ? W - 2 * E - 96 : size === "wide" ? W - headW - E : W - 2 * E, roomy = listW >= 220, narrow = W - 2 * E < 140;
     const tagW = Math.round(92 * Math.min(ctx.fontScale, 1.3));
+    // The list's name: a tap opens the sheet, where a name opens that list or makes a new one.
+    const chip = (m, fs) => Row(m.height(36).clip(RoundedCornerShape(8)).clickable(action("add", { list: true })), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) },
+      say(cur.name, fs, FontWeight.SemiBold, K.soft, M.weight(1, false), { maxLines: 2, autoSize: TextAutoSize.StepBased({ minFontSize: 11, maxFontSize: fs }) }), Icon("caretDown", M.size(16), { tint: K.soft, contentDescription: "Lists" }));
+    const cycle = IconButton(M.size(40), { onClick: action("nextList"), enabled: many }, Icon("arrowsClockwise", M.size(20), { tint: many ? K.ink : K.muted, contentDescription: "Next list" }));
 
     const row = (i, k) => {
       const lit = isLit(i), due = isDue(i), t = i.at ? (due ? "Due " + when(i.at, ctx) : when(i.at, ctx)) : null;
-      const mark = i.note ? Box(M.size(22), { contentAlignment: Alignment.Center }, Icon("note", M.size(20), { tint: K.soft, contentDescription: "Note" }))
-        : tick(i.done, K.soft, K.accent, K.onAccent, (i.done ? "Done" : "Not done") + ", " + (all.indexOf(i) + 1) + " of " + all.length);
+      const mark = i.note ? Box(M.size(32, 44), { contentAlignment: Alignment.CenterStart }, Icon("note", M.size(20), { tint: K.soft, contentDescription: "Note" }))
+        : Box(M.size(32, 44).toggleable(i.done, action("toggle", { id: i.id })), { contentAlignment: Alignment.CenterStart },
+          tick(i.done, K.soft, K.accent, K.onAccent, (i.done ? "Done" : "Not done") + ", " + (all.indexOf(i) + 1) + " of " + all.length));
       const words = say(i.words, 15, due ? FontWeight.SemiBold : FontWeight.Medium, i.done ? K.soft : K.ink, M, { maxLines: 2, textDecoration: i.done ? TextDecoration.LineThrough : TextDecoration.None });
-      const body = roomy || !t ? Column(M.weight(1), words) : Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(2) }, words,
+      const tap = M.weight(1).fillMaxHeight().clickable(action("add", { edit: i.id })).semantics({ contentDescription: "Edit " + (all.indexOf(i) + 1) + " of " + all.length + ", " + i.words + (t ? ", " + t : "") });
+      const body = roomy || !t ? Column(tap, { verticalArrangement: Arrangement.Center }, words) : Column(tap, { verticalArrangement: Arrangement.spacedBy(2, Alignment.CenterVertically) }, words,
         say(t, 13, lit ? FontWeight.Bold : FontWeight.Normal, lit ? K.accent : K.muted));
       const end = [roomy && t ? tag(K, t, tagW, lit && !i.done) : null,
         i.note ? IconButton(M.size(36), { onClick: action("remove", { id: i.id }) }, Icon("x", M.size(20), { tint: K.soft, contentDescription: "Delete note" })) : null];
-      const base = M.fillMaxWidth().fillParentMaxHeight(1 / k);
-      return Row(i.note ? base : base.toggleable(i.done, action("toggle", { id: i.id })), { horizontalArrangement: Arrangement.spacedBy(10), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
+      return Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { horizontalArrangement: Arrangement.spacedBy(6), verticalAlignment: Alignment.CenterVertically }, mark, body, end);
     };
     const pitch = roomy ? 52 : 72;
     const list = (m, room) => { const k = fits(room, pitch, ctx); return LazyColumn(m, items(all, { key: i => i.id }, i => row(i, k))); };
     const today = sayDay(dayOf(now, ctx.timeZone), ctx.locale);
-    const empty = (m, roomH) => small ? Box(m.fillMaxWidth(), { contentAlignment: Alignment.CenterStart }, Icon("alarm", M.fillMaxHeight().aspectRatio(1), { tint: K.soft, contentDescription: "No reminders" })) : well(K, m, { verticalArrangement: Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally },
-      roomH > 120 ? Icon("alarm", M.weight(1).fillMaxWidth(), { tint: K.ink }) : null, roomH > 120 ? Spacer(M.height(8)) : null,
-      say("No reminders", flat || narrow || listW < 140 ? 13 : 15, FontWeight.SemiBold, K.ink, M, { maxLines: 2, textAlign: TextAlign.Center }));
+    const empty = (m, roomH) => small ? Box(m.fillMaxWidth(), { contentAlignment: Alignment.CenterStart }, Icon("checklist", M.fillMaxHeight().aspectRatio(1), { tint: K.soft, contentDescription: "Empty list" })) : well(K, m, { verticalArrangement: roomH > 300 ? Arrangement.SpaceEvenly : Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally },
+      roomH > 120 ? Icon("checklist", roomH > 300 ? M.size(48) : M.weight(1).fillMaxWidth(), { tint: K.ink }) : null, roomH > 120 && roomH <= 300 ? Spacer(M.height(8)) : null,
+      say("Empty list", flat || narrow || listW < 140 ? 13 : 15, FontWeight.SemiBold, K.ink, M, { maxLines: 2, textAlign: TextAlign.Center }),
+      roomH > 300 ? say(count(lists.length, "list"), 13, FontWeight.Normal, K.soft, M, { textAlign: TextAlign.Center }) : null);
     const body = (m, room) => (all.length ? list(m, room) : empty(m, room));
     const nextItem = all.find(i => !i.done && !i.note && (i.at === nextAt || isDue(i)));
     const nextTime = nextItem ? (isDue(nextItem) ? "Due" : when(nextItem.at, ctx)) : null;
@@ -119,29 +154,32 @@ widget = {
     if (flat) return Surface({ color: K.ground, contentColor: K.ink }, Row(M.fillMaxSize().padding({ horizontal: E, vertical: 8 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
       body(M.weight(1).fillMaxHeight(), H - 16), clear, add));
 
-    const hs = heroSize(value, headW - 2 * E, 34);
-    const heroT = say(value, hs, FontWeight.Bold, K.ink, M, { maxLines: 1 });
     const doneN = todos.length - left, metaText = [today, notes && todos.length ? count(notes, "note") : null, doneN ? doneN + " done" : null].filter(Boolean).join(" · ");
     const meta = !small && metaText ? say(metaText, 13, FontWeight.Normal, K.soft, M.padding({ top: 2 }), { maxLines: 2 }) : null;
     if (size === "wide") {
-      const head = Column(M.width(headW).fillMaxHeight().padding({ start: E, top: E, bottom: 16, end: 8 }), label(K, "Notes", "checklist"), Spacer(M.height(4)), heroT, meta,
-        Spacer(M.weight(1)), nextItem && H >= 190 && headW - E - 16 - tagW >= 60 * ctx.fontScale ? Row(M.fillMaxWidth().padding({ bottom: 8 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
-          tag(K, nextTime, tagW), say(nextItem.words, 13, FontWeight.SemiBold, K.ink, M.weight(1), { maxLines: 2 })) : null, Row({ horizontalArrangement: Arrangement.spacedBy(8), verticalAlignment: Alignment.CenterVertically }, add, clear));
+      const hsW = heroSize(value, headW - E - 8, 34), roomyHead = headW - E - 8 >= 140;
+      const head = Column(M.width(headW).fillMaxHeight().padding({ start: E, top: 14, bottom: 16, end: 8 }), chip(M.fillMaxWidth(), roomyHead ? 15 : 13), say(value, hsW, FontWeight.Bold, K.ink, M, { autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: hsW }) }), H >= 200 ? meta : null,
+        Spacer(M.weight(1)), nextItem && H >= 200 && headW - E - 16 - tagW >= 60 * ctx.fontScale ? Row(M.fillMaxWidth().padding({ bottom: 8 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
+          tag(K, nextTime, tagW), say(nextItem.words, 13, FontWeight.SemiBold, K.ink, M.weight(1), { maxLines: 2 })) : null,
+        Row({ horizontalArrangement: Arrangement.spacedBy(roomyHead ? 8 : 4), verticalAlignment: Alignment.CenterVertically }, add, clear, roomyHead ? cycle : null));
       return Surface({ color: K.ground, contentColor: K.ink }, Row(M.fillMaxSize(), head,
         body(M.weight(1).fillMaxHeight().padding({ end: E, top: 16, bottom: 16 }), H - 32)));
     }
-    const top = Row(M.fillMaxWidth().height(40), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) },
-      W >= 150 ? label(K, "Notes", W >= 250 ? "checklist" : null, M.weight(1)) : Spacer(M.weight(1)), add);
-    const foot = small ? null : Row(M.fillMaxWidth().padding({ top: 8 }), OutlinedButton(M.height(36), { onClick: action("clear"), enabled: anyDone, shape: CircleShape, border: BorderStroke(1, anyDone ? K.line : K.track),
+    const hs = heroSize(value, W - 2 * E - 44, 34);
+    const wideTop = W - 2 * E >= 200;
+    const top = Row(M.fillMaxWidth(), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) }, chip(M.weight(1), narrow ? 13 : 15), wideTop ? cycle : null);
+    const heroRow = Row(M.fillMaxWidth().height(44), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4) },
+      say(value, hs, FontWeight.Bold, K.ink, M.weight(1), { autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: hs }) }), add);
+    const foot = small ? null : Row(M.fillMaxWidth().padding({ top: 8 }), OutlinedButton((narrow ? M.fillMaxWidth() : M.width(Math.round(150 * Math.min(ctx.fontScale, 1.3)))).height(36), { onClick: action("clear"), enabled: canClear, shape: CircleShape, border: BorderStroke(1, canClear ? K.line : K.track),
       colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink, disabledContentColor: K.muted }), contentPadding: PaddingValues({ horizontal: 12 }) },
-      narrow ? null : Icon("broom", M.size(20)), narrow ? null : Spacer(M.width(6)), say(narrow ? "Clear" : "Clear done", 15, FontWeight.Medium)));
+      narrow ? null : Icon(dropList ? "trash" : "broom", M.size(20)), narrow ? null : Spacer(M.width(6)), say(dropList ? (narrow ? "Delete" : "Delete list") : narrow ? "Clear" : "Clear done", 15, FontWeight.Medium)));
     // The slot of the next reminder is always there in roomy sizes, so a tick never moves the rows.
     const showNext = !small && H >= 300 && W - 2 * E >= tagW + 80 * ctx.fontScale;
     const next = showNext ? Row(M.fillMaxWidth().height(52).padding({ top: 8 }).alpha(nextItem ? 1 : 0), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(10) },
       tag(K, nextTime ?? "", tagW, true, 15), say(nextItem?.words ?? "", 15, FontWeight.SemiBold, K.ink, M.weight(1))) : null;
-    const headH = 40 + hs * 1.2 + (showNext ? 44 : 0) + (meta ? 20 : 0) + (foot ? 44 : 0);
-    return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding({ horizontal: E, top: E - 4, bottom: E - 4 }), top, heroT, meta, next,
-      Spacer(M.height(8)), body(M.weight(1).fillMaxWidth(), H - 2 * E - headH), foot));
+    const headH = (wideTop ? 40 : 36) + 44 + (showNext ? 52 : 0) + (meta ? 20 : 0) + (foot ? 44 : 0);
+    return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding({ horizontal: E, top: E - 8, bottom: E - 4 }), top, heroRow, meta, next,
+      Spacer(M.height(6)), body(M.weight(1).fillMaxWidth(), H - 2 * E - headH), foot));
   },
 };
 
