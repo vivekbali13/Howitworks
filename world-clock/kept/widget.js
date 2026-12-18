@@ -26,7 +26,8 @@ const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale 
 
 // Width of a text in dp, roughly: capitals 0.7, digits 0.6, other letters 0.55 of the font size.
 const wOf = (s, size) => [...String(s)].reduce((w, c) => w + (/[A-Z]/.test(c) ? 0.7 : /[0-9]/.test(c) ? 0.6 : c === " " ? 0.3 : 0.55), 0) * size * 1.06;
-let H12 = false;   // set by render from ctx.units.hours
+let H12 = false;   // set by render: the person's choice, else the phone's own setting (ctx.units.hours)
+const is12 = ctx => (ctx.state.fmt ? ctx.state.fmt === "12" : ctx.units?.hours === 12);
 const timeW = s => (H12 ? 4.7 : 3.1) * s * 1.05;   // "23:29" or "11:29 PM"
 const widest = (list, size) => Math.max(...list.map(s => wOf(s, size)));
 
@@ -52,7 +53,8 @@ const info = (c, ctx) => {
 };
 
 const sky = c => Icon(c.day ? "sunFilled" : "moonFilled", M.size(20), { tint: c.day ? K.accent : K.soft, contentDescription: (c.day ? "Day in " : "Night in ") + c.name });
-const clock = (c, size) => TextClock({ format24Hour: "HH:mm", format12Hour: "h:mm a", timeZone: c.zone, fontSize: size, fontWeight: FontWeight.Bold, color: K.ink });
+// Both formats are set to the chosen one, so the clocks follow the 24h / 12h button and not only the phone.
+const clock = (c, size) => TextClock({ format24Hour: H12 ? "h:mm a" : "HH:mm", format12Hour: H12 ? "h:mm a" : "HH:mm", timeZone: c.zone, fontSize: size, fontWeight: FontWeight.Bold, color: K.ink });
 const fitTime = (room, high, sizes) => sizes.find(s => timeW(s) <= room && s * 1.2 <= high) ?? sizes[sizes.length - 1];
 
 // The lane: the city's day from midnight to midnight, filled up to now, with a dot at its hour.
@@ -121,15 +123,19 @@ const GLOBE_CITIES = [
 const viewOf = s => (s.globe ? "globe" : s.us ? "us" : "home");
 
 // The strip: a title for the view in sight, the globe (it opens and closes the list around the world), and the flip between World and US.
-const HEAD = 36, FLIP = 72, GLOBE = 36;
+const HEAD = 36, FLIP = 72, GLOBE = 36, FMT = 40;
 const globe = open => Box(M.size(GLOBE, HEAD).clip(CircleShape).background(open ? C.primary : Color.Transparent).clickable(action("globe"))
   .semantics({ contentDescription: open ? "Close time around the world" : "Show time around the world" }), { contentAlignment: Alignment.Center },
   Icon("globe", M.size(20), { tint: open ? C.onPrimary : K.accent }));
 // In the narrowest cells the globe gives way, so the flip keeps a full-size tap area.
 const head = (view, roomW) => {
   const us = view === "us", title = view === "globe" ? (roomW >= 200 ? "Around the world" : "World list") : us ? (roomW >= 200 ? "US time zones" : "US zones") : "World", hasGlobe = roomW >= FLIP + GLOBE + 4;
+  // The time format button: it names the format in use, and a tap switches it. Only where the globe has room beside it.
+  const hasFmt = roomW >= FLIP + GLOBE + FMT + 8, used = FLIP + (hasGlobe ? GLOBE : 0) + (hasFmt ? FMT : 0);
   return Row(M.fillMaxWidth().height(HEAD), { verticalAlignment: Alignment.CenterVertically },
-  wOf(title, 12) <= roomW - FLIP - (hasGlobe ? GLOBE : 0) - 4 ? say(title, 12, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
+  wOf(title, 12) <= roomW - used - 4 ? say(title, 12, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
+  hasFmt ? Box(M.size(FMT, HEAD).clip(RoundedCornerShape(18)).clickable(action("fmt")).semantics({ contentDescription: H12 ? "Switch to 24 hour time" : "Switch to AM PM time" }), { contentAlignment: Alignment.Center },
+    say(H12 ? "12h" : "24h", 12, FontWeight.SemiBold, K.accent)) : null,
   hasGlobe ? globe(view === "globe") : null,
   Row(M.size(FLIP, HEAD).clip(RoundedCornerShape(18)).clickable(action("flip")).semantics({ contentDescription: us ? "Show world clocks" : "Show US time zones" }).padding({ horizontal: 8 }),
     { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4, Alignment.End) },
@@ -160,11 +166,14 @@ const zoneList = (list, ctx, roomW, room, byTime) => {
 
 widget = {
   initialState: {},
+  // Narrow sizes have no room for the format button: they follow the choice made in a wider one, else the phone's setting.
+  leftOut: { small: ["fmt"], tall: ["fmt"] },
   refreshMinutes: 720,
   actions: {
     // From the list around the world, the flip goes to the US; else it swaps World and US.
     flip(ctx) { const s = ctx.state; s.us = s.globe ? true : !s.us; s.globe = false; },
     globe(ctx) { ctx.state.globe = !ctx.state.globe; },
+    fmt(ctx) { ctx.state.fmt = is12(ctx) ? "24" : "12"; },
   },
   // A picture each hour (the dot moves), one at each city's midnight (the date turns), and one at each sunrise and sunset (sun and moon swap).
   // The list around the world has too many cities for a picture at each sunrise: there its sun and moon move on the hour.
@@ -179,7 +188,7 @@ widget = {
     return [...at].sort((a, b) => a - b).map(t => ({ at: t, state: {} }));
   },
   render(ctx) {
-    H12 = ctx.units?.hours === 12;
+    H12 = is12(ctx);
     const view = viewOf(ctx.state);
     const W = ctx.width, H = ctx.height, E = edge(ctx), flat = H < 160, cities = CITIES.map(c => info(c, ctx)), roomW = W - 2 * E;
     // The strip's buttons keep 8 dp or more from the top edge, with their tap area.
