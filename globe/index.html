@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World time globe</title>
+<meta name="claude:search" content="A spinning globe of the Earth that shows the local time in cities around the world. Drag the globe with a finger or mouse to turn it; the city facing you is shown large with its time, date and gap from your own time. Night is shaded on the globe, so you can see where the sun is up. Also called a world clock map or time zone globe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1c24;--ink:#eef5f7;--soft:#9fb6c0;--sea:#1d4a5e;--land:#e9e6cf;--night:rgba(5,12,20,.55);--accent:#ff4fa3;--line:#2c5c70}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+header{padding:14px 18px 0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:15px;font-weight:600;color:var(--soft);margin:0}
+#mine{font-size:15px;color:var(--soft)}
+#mine b{color:var(--ink)}
+main{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:none;cursor:grab}
+main:active{cursor:grabbing}
+svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sea{fill:var(--sea)}
+.land{fill:var(--land)}
+.border{fill:none;stroke:#b9b49a;stroke-width:.5}
+.grid{fill:none;stroke:rgba(255,255,255,.09);stroke-width:.6}
+.night{fill:var(--night)}
+.rim{fill:none;stroke:var(--line);stroke-width:1.5}
+.dot{fill:var(--accent);stroke:var(--bg);stroke-width:1.5}
+.dot.here{fill:#fff}
+.lab{font:600 12px Overpass,sans-serif;fill:#10232c;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
+.lab.dark{fill:#fff;stroke:#0d1c24}
+.cross{stroke:var(--accent);stroke-width:2;fill:none}
+footer{padding:12px 18px 18px;display:grid;gap:10px}
+#face{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#fcity{font-size:22px;font-weight:800;line-height:1.1}
+#ftime{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#fmeta{font-size:15px;color:var(--soft)}
+nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+button{flex:none;font:600 14px Overpass,sans-serif;color:var(--ink);background:#173644;border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#hint{font-size:13px;color:var(--soft)}
+#load{position:absolute;color:var(--soft)}
+</style>
+</head>
+<body>
+<header><h1>Drag the globe to see the time anywhere</h1><div id="mine"></div></header>
+<main id="stage"><div id="load">Loading the map…</div><svg id="globe" role="img" aria-label="Globe of the Earth with city times"></svg></main>
+<footer>
+  <div id="face"><span id="fcity">…</span><span id="ftime"></span><span id="fmeta"></span></div>
+  <nav id="jump"></nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+  // City, IANA zone, longitude, latitude.
+  const CITIES = [
+    ["Honolulu","Pacific/Honolulu",-157.86,21.31],["Anchorage","America/Anchorage",-149.9,61.22],["Los Angeles","America/Los_Angeles",-118.24,34.05],
+    ["Denver","America/Denver",-104.99,39.74],["Chicago","America/Chicago",-87.63,41.88],["New York","America/New_York",-74.0,40.71],
+    ["Mexico City","America/Mexico_City",-99.13,19.43],["Toronto","America/Toronto",-79.38,43.65],["Bogotá","America/Bogota",-74.07,4.71],
+    ["São Paulo","America/Sao_Paulo",-46.63,-23.55],["Buenos Aires","America/Argentina/Buenos_Aires",-58.38,-34.6],["Reykjavík","Atlantic/Reykjavik",-21.94,64.15],
+    ["London","Europe/London",-0.13,51.51],["Paris","Europe/Paris",2.35,48.86],["Berlin","Europe/Berlin",13.4,52.52],["Lagos","Africa/Lagos",3.38,6.52],
+    ["Cairo","Africa/Cairo",31.24,30.04],["Johannesburg","Africa/Johannesburg",28.05,-26.2],["Istanbul","Europe/Istanbul",28.98,41.01],["Moscow","Europe/Moscow",37.62,55.76],
+    ["Nairobi","Africa/Nairobi",36.82,-1.29],["Dubai","Asia/Dubai",55.27,25.2],["Karachi","Asia/Karachi",67.0,24.86],["Hyderabad","Asia/Kolkata",78.49,17.39],
+    ["Delhi","Asia/Kolkata",77.21,28.61],["Kathmandu","Asia/Kathmandu",85.32,27.72],["Dhaka","Asia/Dhaka",90.41,23.81],["Bangkok","Asia/Bangkok",100.5,13.76],
+    ["Singapore","Asia/Singapore",103.82,1.35],["Beijing","Asia/Shanghai",116.4,39.9],["Hong Kong","Asia/Hong_Kong",114.17,22.32],["Seoul","Asia/Seoul",126.98,37.57],
+    ["Tokyo","Asia/Tokyo",139.69,35.69],["Perth","Australia/Perth",115.86,-31.95],["Sydney","Australia/Sydney",151.21,-33.87],["Auckland","Pacific/Auckland",174.76,-36.85],
+  ];
+  const JUMPS = ["London","Hyderabad","New York","Los Angeles","Tokyo","Sydney","Dubai","São Paulo"];
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const fmt = new Map(), f = (zone, o) => { const k = zone + JSON.stringify(o); if (!fmt.has(k)) fmt.set(k, new Intl.DateTimeFormat(undefined, { timeZone: zone, ...o })); return fmt.get(k); };
+  const timeIn = (z, d) => f(z, { hour: "numeric", minute: "2-digit" }).format(d);
+  const dayIn = (z, d) => f(z, { weekday: "short", day: "numeric", month: "short" }).format(d);
+  const minutesOf = (z, d) => { const p = Object.fromEntries(f(z, { hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(d).map(x => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) / 60000; };
+  const gap = (z, d) => { const m = minutesOf(z, d) - minutesOf(here, d); if (!m) return "same as you"; const a = Math.abs(m); return (m > 0 ? "+" : "\u2212") + Math.floor(a / 60) + "h" + (a % 60 ? " " + a % 60 + "m" : "") + (m > 0 ? " ahead" : " behind"); };
+
+  // Where the sun is overhead now, to shade the night side.
+  const sunAt = d => {
+    const day = (d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, g = 2 * Math.PI / 365 * (day - 1 + (d.getUTCHours() - 12) / 24);
+    const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    const utcMin = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+    return [-(utcMin + eq - 720) / 4, decl * 180 / Math.PI];
+  };
+
+  const svg = d3.select("#globe"), stage = document.getElementById("stage");
+  const proj = d3.geoOrthographic().clipAngle(90), path = d3.geoPath(proj);
+  const g = svg.append("g");
+  const sea = g.append("path").attr("class", "sea").datum({ type: "Sphere" });
+  const grid = g.append("path").attr("class", "grid").datum(d3.geoGraticule10());
+  const land = g.append("path").attr("class", "land"), borders = g.append("path").attr("class", "border");
+  const night = g.append("path").attr("class", "night");
+  const rim = g.append("path").attr("class", "rim").datum({ type: "Sphere" });
+  const marks = g.append("g"), cross = g.append("circle").attr("class", "cross").attr("r", 10);
+
+  const mineCity = CITIES.find(c => c[1] === here);
+  let rot = mineCity ? [-mineCity[2], -mineCity[3] * 0.6] : [0, -20];
+
+  const draw = () => {
+    const w = stage.clientWidth, h = stage.clientHeight, r = Math.max(60, Math.min(w, h) / 2 - 12), now = new Date();
+    svg.attr("viewBox", [0, 0, w, h]);
+    proj.translate([w / 2, h / 2]).scale(r).rotate(rot);
+    sea.attr("d", path); grid.attr("d", path); land.attr("d", path); borders.attr("d", path); rim.attr("d", path);
+    const [sx, sy] = sunAt(now);
+    night.attr("d", path(d3.geoCircle().center([sx + 180, -sy]).radius(90)()));
+    cross.attr("cx", w / 2).attr("cy", h / 2);
+    // Cities on the side that faces you.
+    const center = [-rot[0], -rot[1]];
+    const shown = CITIES.filter(c => d3.geoDistance([c[2], c[3]], center) < Math.PI / 2 - 0.05);
+    const nightAt = c => d3.geoDistance([c[2], c[3]], [sx, sy]) > Math.PI / 2;
+    const sel = marks.selectAll("g").data(shown, c => c[0]);
+    sel.exit().remove();
+    const enter = sel.enter().append("g");
+    enter.append("circle").attr("r", 4.5);
+    enter.append("text").attr("class", "lab").attr("x", 8).attr("dy", "0.35em");
+    // Labels: nearest the middle first; one that would overlap a placed label is left out, its dot stays.
+    const placed = [], rank = c => d3.geoDistance([c[2], c[3]], center) - (JUMPS.includes(c[0]) || c[1] === here ? 0.4 : 0), order = shown.slice().sort((a, b) => rank(a) - rank(b));
+    const labelOf = new Map();
+    for (const c of order) {
+      const [x, y] = proj([c[2], c[3]]), t = r > 140 ? c[0] + " " + timeIn(c[1], now) : timeIn(c[1], now), lw = t.length * 6.6 + 8;
+      const left = x + 8 + lw > w - 4, box = left ? [x - 8 - lw, y - 9, x - 4, y + 9] : [x + 4, y - 9, x + 8 + lw, y + 9];
+      if (placed.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
+      placed.push(box); labelOf.set(c[0], { t, left });
+    }
+    enter.merge(sel).attr("transform", c => "translate(" + proj([c[2], c[3]]) + ")")
+      .each(function (c) {
+        const s = d3.select(this), l = labelOf.get(c[0]);
+        s.select("circle").attr("class", "dot" + (c[1] === here ? " here" : ""));
+        s.select("text").attr("class", "lab" + (nightAt(c) ? " dark" : "")).attr("x", l?.left ? -8 : 8).attr("text-anchor", l?.left ? "end" : "start").text(l ? l.t : "");
+      });
+    // The city nearest the middle is shown large below.
+    const near = CITIES.reduce((a, c) => (d3.geoDistance([c[2], c[3]], center) < d3.geoDistance([a[2], a[3]], center) ? c : a));
+    document.getElementById("fcity").textContent = near[0];
+    document.getElementById("ftime").textContent = timeIn(near[1], now);
+    document.getElementById("fmeta").textContent = dayIn(near[1], now) + " · " + gap(near[1], now) + (nightAt(near) ? " · night" : " · day");
+    document.getElementById("mine").innerHTML = "You: <b></b>";
+    document.querySelector("#mine b").textContent = timeIn(here, now);
+  };
+
+  // Turning: drag to spin, buttons to fly to a city.
+  let spin = null;
+  const fly = to => {
+    if (spin) spin.stop();
+    const from = rot.slice(), i = d3.interpolate(from, [to[0] - 360 * Math.round((to[0] - from[0]) / 360), to[1]]), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) { rot = to; draw(); return; }
+    spin = d3.timer(e => { const t = Math.min(1, e / 900); rot = i(d3.easeCubicInOut(t)); draw(); if (t === 1) spin.stop(); });
+  };
+  d3.select(stage).call(d3.drag().on("start", () => spin && spin.stop()).on("drag", e => {
+    const k = 90 / proj.scale();
+    rot = [rot[0] + e.dx * k, Math.max(-80, Math.min(80, rot[1] - e.dy * k))];
+    draw();
+  }));
+  document.getElementById("jump").innerHTML = [...(mineCity ? ["Me"] : []), ...JUMPS].map(n => '<button type="button" data-c="' + n + '">' + n + "</button>").join("");
+  document.getElementById("jump").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const c = b.dataset.c === "Me" ? mineCity : CITIES.find(x => x[0] === b.dataset.c);
+    if (c) fly([-c[2], -c[3] * 0.6]);
+  });
+
+  fetch("world.json").then(r => r.json()).then(w => {
+    land.datum(topojson.feature(w, w.objects.land));
+    borders.datum(topojson.mesh(w, w.objects.countries, (a, b) => a !== b));
+    document.getElementById("load").remove();
+    draw();
+  }).catch(() => { document.getElementById("load").textContent = "The map did not load. The times below still work."; draw(); });
+  const ro = new ResizeObserver(draw); ro.observe(stage);
+  setInterval(draw, 15000);
+  draw();
+}
+</script>
+</body>
+</html>
