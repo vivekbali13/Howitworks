@@ -1,5 +1,5 @@
 // Three cities: name, live time, date, offset from the phone's own time, and a lane of the city's 24 hours with a dot at its hour now.
-// A flip at the top swaps to the 6 US time zones and back.
+// A flip at the top swaps to the 6 US time zones and back; the globe lists the time in cities around the world.
 // To change a city: edit CITIES (name and IANA time zone).
 const CITIES = [
   { name: "London", zone: "Europe/London", lat: 51.51, lon: -0.13 },
@@ -86,34 +86,72 @@ const work = (cities, ctx, more) => {
     Row(M.fillMaxWidth().padding({ start: 88, top: 4 }), { horizontalArrangement: Arrangement.SpaceBetween }, ["00", "06", "12", "18", "24"].map(t => say(t, 13, FontWeight.Normal, K.muted, M, { fontFeatureSettings: "tnum" }))));
 };
 
-// The flip: a title for the view in sight, and a button that names the other view.
-// The globe opens a live day and night map of the world in the browser.
-const MAP_URL = "https://www.timeanddate.com/worldclock/sunearth.html";
+// Around the world: one city for each main time zone, listed from west to east by their time now.
+const GLOBE_CITIES = [
+  { name: "Honolulu", zone: "Pacific/Honolulu", lat: 21.31, lon: -157.86 },
+  { name: "Anchorage", zone: "America/Anchorage", lat: 61.22, lon: -149.9 },
+  { name: "Los Angeles", zone: "America/Los_Angeles", lat: 34.05, lon: -118.24 },
+  { name: "Denver", zone: "America/Denver", lat: 39.74, lon: -104.99 },
+  { name: "Mexico City", zone: "America/Mexico_City", lat: 19.43, lon: -99.13 },
+  { name: "Chicago", zone: "America/Chicago", lat: 41.88, lon: -87.63 },
+  { name: "New York", zone: "America/New_York", lat: 40.71, lon: -74.0 },
+  { name: "São Paulo", zone: "America/Sao_Paulo", lat: -23.55, lon: -46.63 },
+  { name: "Buenos Aires", zone: "America/Argentina/Buenos_Aires", lat: -34.6, lon: -58.38 },
+  { name: "Reykjavík", zone: "Atlantic/Reykjavik", lat: 64.15, lon: -21.94 },
+  { name: "London", zone: "Europe/London", lat: 51.51, lon: -0.13 },
+  { name: "Lagos", zone: "Africa/Lagos", lat: 6.52, lon: 3.38 },
+  { name: "Paris", zone: "Europe/Paris", lat: 48.86, lon: 2.35 },
+  { name: "Cairo", zone: "Africa/Cairo", lat: 30.04, lon: 31.24 },
+  { name: "Johannesburg", zone: "Africa/Johannesburg", lat: -26.2, lon: 28.05 },
+  { name: "Istanbul", zone: "Europe/Istanbul", lat: 41.01, lon: 28.98 },
+  { name: "Moscow", zone: "Europe/Moscow", lat: 55.76, lon: 37.62 },
+  { name: "Nairobi", zone: "Africa/Nairobi", lat: -1.29, lon: 36.82 },
+  { name: "Dubai", zone: "Asia/Dubai", lat: 25.2, lon: 55.27 },
+  { name: "Karachi", zone: "Asia/Karachi", lat: 24.86, lon: 67.0 },
+  { name: "Hyderabad", zone: "Asia/Kolkata", lat: 17.39, lon: 78.49 },
+  { name: "Kathmandu", zone: "Asia/Kathmandu", lat: 27.72, lon: 85.32 },
+  { name: "Dhaka", zone: "Asia/Dhaka", lat: 23.81, lon: 90.41 },
+  { name: "Bangkok", zone: "Asia/Bangkok", lat: 13.76, lon: 100.5 },
+  { name: "Singapore", zone: "Asia/Singapore", lat: 1.35, lon: 103.82 },
+  { name: "Hong Kong", zone: "Asia/Hong_Kong", lat: 22.32, lon: 114.17 },
+  { name: "Tokyo", zone: "Asia/Tokyo", lat: 35.69, lon: 139.69 },
+  { name: "Sydney", zone: "Australia/Sydney", lat: -33.87, lon: 151.21 },
+  { name: "Auckland", zone: "Pacific/Auckland", lat: -36.85, lon: 174.76 },
+];
+const viewOf = s => (s.globe ? "globe" : s.us ? "us" : "home");
+
+// The strip: a title for the view in sight, the globe (it opens and closes the list around the world), and the flip between World and US.
 const HEAD = 36, FLIP = 72, GLOBE = 36;
-const globe = IconButton(M.size(GLOBE), { onClick: openUrl(MAP_URL) }, Icon("globe", M.size(20), { tint: K.accent, contentDescription: "Open world day and night map" }));
+const globe = open => Box(M.size(GLOBE, HEAD).clip(CircleShape).background(open ? C.primary : Color.Transparent).clickable(action("globe"))
+  .semantics({ contentDescription: open ? "Close time around the world" : "Show time around the world" }), { contentAlignment: Alignment.Center },
+  Icon("globe", M.size(20), { tint: open ? C.onPrimary : K.accent }));
 // In the narrowest cells the globe gives way, so the flip keeps a full-size tap area.
-const head = (us, roomW) => { const title = us ? (roomW >= 200 ? "US time zones" : "US zones") : "World", hasGlobe = roomW >= FLIP + GLOBE + 4;
+const head = (view, roomW) => {
+  const us = view === "us", title = view === "globe" ? (roomW >= 200 ? "Around the world" : "World list") : us ? (roomW >= 200 ? "US time zones" : "US zones") : "World", hasGlobe = roomW >= FLIP + GLOBE + 4;
   return Row(M.fillMaxWidth().height(HEAD), { verticalAlignment: Alignment.CenterVertically },
   wOf(title, 12) <= roomW - FLIP - (hasGlobe ? GLOBE : 0) - 4 ? say(title, 12, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
-  hasGlobe ? globe : null,
+  hasGlobe ? globe(view === "globe") : null,
   Row(M.size(FLIP, HEAD).clip(RoundedCornerShape(18)).clickable(action("flip")).semantics({ contentDescription: us ? "Show world clocks" : "Show US time zones" }).padding({ horizontal: 8 }),
     { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4, Alignment.End) },
     say(us ? "World" : "US", 12, FontWeight.SemiBold, K.accent), Icon("arrowsClockwise", M.size(18), { tint: K.accent }))); };
 
-// The US view: 6 rows that scroll when they do not all fit. Wide rows put the time at the end; narrow rows put it under the name.
-const usList = (ctx, roomW, room) => {
-  const zones = US.map(c => info(c, ctx)), stack = roomW < 200, pitch = stack ? 48 : 40;
+// A list of zones (the 6 US ones, or the cities around the world) that scrolls when they do not all fit.
+// Wide rows put the time at the end; narrow rows put it under the name.
+const zoneList = (list, ctx, roomW, room, byTime) => {
+  const zones = list.map(c => info(c, ctx)), stack = roomW < 200, pitch = stack ? 48 : 40;
+  if (byTime) zones.sort((a, b) => a.diff - b.diff);
   const k = Math.min(zones.length, Math.max(1, Math.floor(room / (pitch * Math.max(1, ctx.fontScale)))));
   const meta = c => (c.zone === ctx.timeZone ? "You" : offsetText(c.diff, true));
   // Wide rows keep the name and the time whole; the date, the offset and the sun or moon come only with room to spare.
-  const nameW = widest(US.map(c => c.name), 15) + 4, left = roomW - nameW - timeW(20) - 10;
+  const nameW = widest(zones.map(c => c.name), 15) + 4, left = roomW - nameW - timeW(20) - 10;
   const full = c => c.dateShort + " \u00b7 " + meta(c), metaOf = widest(zones.map(full), 13) + 10 <= left ? full : widest(zones.map(meta), 13) + 10 <= left ? meta : null;
   const showSky = left - (metaOf ? widest(zones.map(metaOf), 13) + 10 : 0) >= 30;
-  return LazyColumn(M.weight(1).fillMaxWidth(), items(zones, { key: c => c.zone }, c => stack
+  return LazyColumn(M.weight(1).fillMaxWidth(), items(zones, { key: c => c.name }, c => stack
     ? Column(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalArrangement: Arrangement.Center },
+        // Narrow: the name on a line of its own (it shrinks to fit), then the time, with the gap beside it only when it fits whole.
+        say(c.name, 13, FontWeight.SemiBold, K.ink, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 9, maxFontSize: 13 }) }),
         Row(M.fillMaxWidth(), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(6) },
-          say(c.name, 13, FontWeight.SemiBold, K.ink, M.weight(1)), say(meta(c), 13, FontWeight.Normal, K.soft)),
-        clock(c, 17))
+          clock(c, 17), wOf(meta(c), 12) + 6 <= roomW - timeW(17) ? say(meta(c), 12, FontWeight.Normal, K.soft) : null))
     : Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(10) },
         showSky ? sky(c) : null, say(c.name, 15, FontWeight.SemiBold, K.ink, M.weight(1)),
         metaOf ? say(metaOf(c), 13, FontWeight.Normal, K.soft) : null,
@@ -124,23 +162,31 @@ widget = {
   initialState: {},
   refreshMinutes: 720,
   actions: {
-    flip(ctx) { ctx.state.us = !ctx.state.us; },
+    // From the list around the world, the flip goes to the US; else it swaps World and US.
+    flip(ctx) { const s = ctx.state; s.us = s.globe ? true : !s.us; s.globe = false; },
+    globe(ctx) { ctx.state.globe = !ctx.state.globe; },
   },
   // A picture each hour (the dot moves), one at each city's midnight (the date turns), and one at each sunrise and sunset (sun and moon swap).
+  // The list around the world has too many cities for a picture at each sunrise: there its sun and moon move on the hour.
   timeline(ctx) {
     const HOUR = 3600000, HALF = 1800000, STEP = 300000, first = Math.ceil(ctx.now / HOUR) * HOUR, end = first + 13 * HOUR, at = new Set();   // refreshMinutes is 12 hours, so 13 hours of pictures always reach the next run
+    const view = viewOf(ctx.state), suns = view === "globe" ? [] : view === "us" ? US : CITIES;
+    // The list around the world is a large picture: 10 hourly ones only. Its times tick live; only a sun or moon can wait for the next run.
+    if (view === "globe") return Array.from({ length: 10 }, (_, i) => ({ at: first + i * HOUR + 1000, state: {} }));
     for (let t = first; t < end; t += HOUR) at.add(t + 1000);
-    for (const c of [...CITIES, ...US]) { let was = isDay(c, ctx.now); for (let t = Math.ceil(ctx.now / STEP) * STEP; t < end; t += STEP) { const d = isDay(c, t); if (d !== was) at.add(t + 1000); was = d; } }
+    for (const c of suns) { let was = isDay(c, ctx.now); for (let t = Math.ceil(ctx.now / STEP) * STEP; t < end; t += STEP) { const d = isDay(c, t); if (d !== was) at.add(t + 1000); was = d; } }
     for (const c of [...CITIES, ...US]) for (let t = Math.ceil(ctx.now / HALF) * HALF; t < end; t += HALF) { const p = partsAt(t, c.zone); if (p.hour % 24 === 0 && p.minute === 0) at.add(t + 1000); }
     return [...at].sort((a, b) => a - b).map(t => ({ at: t, state: {} }));
   },
   render(ctx) {
     H12 = ctx.units?.hours === 12;
-    const us = !!ctx.state.us;
+    const view = viewOf(ctx.state);
     const W = ctx.width, H = ctx.height, E = edge(ctx), flat = H < 160, cities = CITIES.map(c => info(c, ctx)), roomW = W - 2 * E;
-    const pad = flat ? { horizontal: E, top: 4, bottom: 12 } : { horizontal: E, top: E - 8, bottom: E };
+    // The strip's buttons keep 8 dp or more from the top edge, with their tap area.
+    const pad = flat ? { horizontal: E, top: 10, bottom: 12 } : { horizontal: E, top: Math.max(10, E - 8), bottom: E };
     const inner = H - pad.top - pad.bottom - HEAD;
-    if (us) return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding(pad), head(true, roomW), usList(ctx, roomW, inner)));
+    if (view !== "home") return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding(pad), head(view, roomW),
+      view === "us" ? zoneList(US, ctx, roomW, inner, false) : zoneList(GLOBE_CITIES, ctx, roomW, inner, true)));
     const extra = ctx.size === "large" && inner >= 300, more = extra && inner >= 420, roomH = inner - (extra ? workH(more) + 16 : 0);
     // In a flat cell fewer cities show, so each keeps a whole row.
     const wideN = (roomH - 18) / 3 >= 26 ? 3 : Math.max(1, Math.min(3, Math.floor((roomH + 9) / 35))), r = (roomH - (wideN - 1) * 9) / wideN;
@@ -177,6 +223,6 @@ widget = {
         Row(M.fillMaxWidth(), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) }, clock(c, time), showLane ? lane(c, M.weight(1)) : null)));
     }
     return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding(pad), { verticalArrangement: Arrangement.spacedBy(extra ? 16 : 0) },
-      head(false, roomW), body, pitch ? Spacer(M.weight(1)) : null, extra ? work(cities, ctx, more) : null));
+      head("home", roomW), body, pitch ? Spacer(M.weight(1)) : null, extra ? work(cities, ctx, more) : null));
   },
 };

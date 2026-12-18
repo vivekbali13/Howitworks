@@ -1,6 +1,6 @@
 {"harness": "2.0", "platform": "android",
   "name": "World Clock",
-  "prompt": "I want widget like this but with 3 time zones (like the phone's dual clock: London and Hyderabad with city, date, time and offset from local time). Change: 3 (match the phone's theme colours, Material You, so it fits with other widgets and changes with the wallpaper). Change: Can you add flip options to US time, so that I can check all 6 time zones in the US. Change: 1. If you reduce the font by 1, you can put the world icon next to US strip. 2. For the world icon it should open a pop up with a globe, rotating the globe it should show me time across the world. Chosen: the globe button opens a world day and night map site. Change: fix the sun and moon icons to use each city's real sunrise and sunset.",
+  "prompt": "I want widget like this but with 3 time zones (like the phone's dual clock: London and Hyderabad with city, date, time and offset from local time). Change: 3 (match the phone's theme colours, Material You, so it fits with other widgets and changes with the wallpaper). Change: Can you add flip options to US time, so that I can check all 6 time zones in the US. Change: 1. If you reduce the font by 1, you can put the world icon next to US strip. 2. For the world icon it should open a pop up with a globe, rotating the globe it should show me time across the world. Chosen: the globe button opens a world day and night map site. Change: fix the sun and moon icons to use each city's real sunrise and sunset. Change: the external page is useless. Just like the US option, when I click the globe, show a list of world time across the globe, with daylight saving checked.",
   "look": {
     "level": 3,
     "style": "Hour lanes",
@@ -11,7 +11,7 @@
     "palette": "roles: the phone's own theme colours (Material You), primary on the lanes",
     "type": "default, times bold"
   },
-  "hosts": ["www.timeanddate.com"],
+  "hosts": [],
   "connector": null,
   "updates": [
     {"kind": "clock", "origin": "inferred", "every": "second"},
