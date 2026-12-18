@@ -1,7 +1,6 @@
 // Lists of notes and todos with reminder times. Type "Call mom at 6pm" to give an item a time, "/list Trip: tickets, bag" for a numbered list that folds.
 const M = Modifier, P = ColorProvider;
 // THEMES: [day, night] for each part. The settings choose 1, and how solid its ground is.
-const US_ZONES = [["Eastern", "America/New_York"], ["Central", "America/Chicago"], ["Mountain", "America/Denver"], ["Pacific", "America/Los_Angeles"], ["Alaska", "America/Anchorage"], ["Hawaii", "Pacific/Honolulu"]];
 const THEMES = {
   Yellow: { ground: ["#F3D350", "#2F2601"], ink: ["#261F01", "#F7F2DF"], soft: ["#564802", "#C4BDA1"], muted: ["#5B4C02", "#B1AA8A"], box: ["#E6C103", "#403400"], line: ["#9B862E", "#7B7455"], accent: ["#564700", "#E2C65B"], onAccent: ["#FFFFFF", "#2F2601"], track: ["#C8AD3F", "#5F5736"] },
   Blue: { ground: ["#CFE3FF", "#10233F"], ink: ["#0B1B33", "#EAF1FF"], soft: ["#2C4468", "#B6C6E0"], muted: ["#2F4A70", "#A3B4CF"], box: ["#B5D2FB", "#1B3457"], line: ["#5E7DA8", "#6A80A3"], accent: ["#1D4F91", "#9CC3FF"], onAccent: ["#FFFFFF", "#10233F"], track: ["#8FB2E3", "#3A5173"] },
@@ -183,9 +182,7 @@ widget = {
       if (!s.items.some(mine) && lists.length > 1) { const rest = lists.filter(l => l.id !== cur.id); s.lists = rest; s.cur = rest[Math.max(0, lists.indexOf(cur) - 1)].id; }
     },
     // SETTINGS: open for the size that was tapped; each button moves to the next choice.
-    settings(ctx) { const open = ctx.state.settingsFor === ctx.size || ctx.state.clocksFor === ctx.size; ctx.state.settingsFor = open ? null : ctx.size; ctx.state.clocksFor = null; },
-    // US CLOCKS: opened from settings; the gear closes them again.
-    clocks(ctx) { ctx.state.clocksFor = ctx.size; ctx.state.settingsFor = null; },
+    settings(ctx) { ctx.state.settingsFor = ctx.state.settingsFor === ctx.size ? null : ctx.size; },
     setTheme(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, theme: THEME_NAMES[(THEME_NAMES.indexOf(l.theme) + 1) % THEME_NAMES.length] }; },
     setShade(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, shade: SHADE_NAMES[(SHADE_NAMES.indexOf(l.shade) + 1) % SHADE_NAMES.length] }; },
     setDensity(ctx) { const l = lookOf(ctx.state); ctx.state.look = { ...l, density: DENSITY[(DENSITY.indexOf(l.density) + 1) % DENSITY.length] }; },
@@ -196,12 +193,12 @@ widget = {
     const soon = ctx.state.items.filter(i => !i.done && i.at && i.at > ctx.now && i.at < ctx.now + 3 * 3600000).map(i => ({ at: i.at, state: {} }));
     return [...soon, ...midnights(ctx.now, 1).filter(e => e.at < ctx.now + 3 * 3600000)].sort((a, b) => a.at - b.at).filter((e, i, l) => !i || e.at !== l[i - 1].at).slice(0, 3);
   },
-  leftOut: { small: ["clear", "nextList", "settings", "setTheme", "setShade", "setDensity", "clocks"], tall: ["nextList"], wide: ["nextList", "settings", "setTheme", "setShade", "setDensity", "clocks"] },
+  leftOut: { small: ["clear", "nextList", "settings", "setTheme", "setShade", "setDensity"], tall: ["nextList"], wide: ["nextList", "settings", "setTheme", "setShade", "setDensity"] },
   render(ctx) {
     const W = ctx.width, H = ctx.height, E = edge(ctx), size = ctx.size, small = size === "small", flat = H < 160 && size === "wide";
     const s = ctx.state, lists = listsOf(s), cur = curOf(s), many = lists.length > 1, look = lookOf(s);
     K = makeK(look);
-    const clockOpen = s.clocksFor === size && !small, setOpen = (s.settingsFor === size || clockOpen) && !small;
+    const setOpen = s.settingsFor === size && !small;
     const mine = inList(s, cur.id), full = isFull(s), now = ctx.now;
     // The rows in view: items and numbered lists in order, and the items of each open numbered list under it.
     const rows = order(mine.filter(i => !i.parent)).flatMap(i => (i.group ? [{ i, kind: "head" }, ...(i.open ? kidsOf(mine, i).map((k, n) => ({ i: k, kind: "kid", n: n + 1 })) : [])] : [{ i, kind: "item" }]));
@@ -255,8 +252,8 @@ widget = {
     const list = (m, room) => { const k = rowsIn(room); return LazyColumn(m, itemsIndexed(rows, { key: (n, r) => r.i.id }, (n, r) => row(r, k, n + 1))); };
     const gear = IconButton(M.size(40).background(setOpen ? K.accent : Color.Transparent, CircleShape), { onClick: action("settings") },
       Icon("settings", M.size(20), { tint: setOpen ? K.onAccent : K.ink, contentDescription: setOpen ? "Close settings" : "Settings" }));
-    const choices = [["Color", look.theme, "setTheme"], ["Shade", look.shade, "setShade"], ["Spacing", look.density, "setDensity"], ["US clocks", "Show", "clocks"]];
-    const panel = (m, room) => { const k = Math.min(4, fits(room, 56, ctx)); return LazyColumn(m, items(choices, { key: c => c[0] }, ([name, value, act]) =>
+    const choices = [["Color", look.theme, "setTheme"], ["Shade", look.shade, "setShade"], ["Spacing", look.density, "setDensity"]];
+    const panel = (m, room) => { const k = Math.min(3, fits(room, 56, ctx)); return LazyColumn(m, items(choices, { key: c => c[0] }, ([name, value, act]) =>
       Box(M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ vertical: 4 }), { contentAlignment: Alignment.Center },
         Row(M.fillMaxSize().clip(RoundedCornerShape(12)).background(K.box).clickable(action(act)).padding({ horizontal: 12 }), { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(8) },
           Column(M.weight(1), say(name, 13, FontWeight.Normal, K.soft), say(value, listW < 150 ? 13 : 15, FontWeight.SemiBold, K.ink, M, { autoSize: TextAutoSize.StepBased({ minFontSize: 11, maxFontSize: listW < 150 ? 13 : 15 }) })),
@@ -266,16 +263,7 @@ widget = {
       roomH > 120 ? Icon("checklist", roomH > 300 ? M.size(48) : M.weight(1).fillMaxWidth(), { tint: K.ink }) : null, roomH > 120 && roomH <= 300 ? Spacer(M.height(8)) : null,
       say("Empty list", flat || narrow || listW < 140 ? 13 : 15, FontWeight.SemiBold, K.ink, M, { maxLines: 2, textAlign: TextAlign.Center }),
       roomH > 300 ? say(count(lists.length, "list"), 13, FontWeight.Normal, K.soft, M, { textAlign: TextAlign.Center }) : null);
-    // The 6 US zones, each a live clock that follows its own daylight saving.
-    const stack = listW < 200, clockPitch = stack ? 44 : 36;
-    const clockPanel = (m, room) => { const k = Math.min(US_ZONES.length, Math.max(1, Math.floor(room / (clockPitch * Math.max(1, ctx.fontScale))))); return LazyColumn(m, items(US_ZONES, { key: z => z[1] }, ([name, tz]) => {
-      const you = tz === ctx.timeZone;
-      const label = say(name + (you ? " · you" : ""), stack ? 13 : 15, you ? FontWeight.Bold : FontWeight.Medium, K.soft, M, { maxLines: 1, autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: stack ? 13 : 15 }) });
-      const time = TextClock({ format12Hour: "h:mm a", format24Hour: "H:mm", timeZone: tz, color: K.ink, fontSize: stack ? 15 : 17, fontWeight: FontWeight.SemiBold });
-      return stack ? Column(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalArrangement: Arrangement.Center }, label, time)
-        : Row(M.fillMaxWidth().fillParentMaxHeight(1 / k), { verticalAlignment: Alignment.CenterVertically }, Box(M.weight(1), {}, label), time);
-    })); };
-    const body = (m, room) => (clockOpen ? clockPanel(m, room) : setOpen ? panel(m, room) : rows.length ? list(m, room) : empty(m, room));
+    const body = (m, room) => (setOpen ? panel(m, room) : rows.length ? list(m, room) : empty(m, room));
     const nextItem = plain.find(i => !i.done && !i.note && (i.at === nextAt || isDue(i)));
     const nextTime = nextItem ? (isDue(nextItem) ? "Due" : when(nextItem.at, ctx)) : null;
 

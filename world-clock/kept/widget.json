@@ -1,0 +1,20 @@
+{"harness": "2.0", "platform": "android",
+  "name": "World Clock",
+  "prompt": "I want widget like this but with 3 time zones (like the phone's dual clock: London and Hyderabad with city, date, time and offset from local time). Change: 3 (match the phone's theme colours, Material You, so it fits with other widgets and changes with the wallpaper). Change: Can you add flip options to US time, so that I can check all 6 time zones in the US.",
+  "look": {
+    "level": 3,
+    "style": "Hour lanes",
+    "move": "lane",
+    "idea": "What time and day it is in three cities",
+    "hero": "The live time in each city, beside a lane of its day with a dot at the hour",
+    "archetype": "level",
+    "palette": "roles: the phone's own theme colours (Material You), primary on the lanes",
+    "type": "default, times bold"
+  },
+  "hosts": [],
+  "connector": null,
+  "updates": [
+    {"kind": "clock", "origin": "inferred", "every": "second"},
+    {"kind": "clock", "origin": "inferred", "every": 60}
+  ]
+}
