@@ -75,13 +75,18 @@ const work = (cities, ctx, more) => {
 };
 
 // The flip: a title for the view in sight, and a button that names the other view.
-const HEAD = 36, FLIP = 76;
-const head = (us, roomW) => { const title = us ? (roomW >= 200 ? "US time zones" : "US zones") : "World";
+// The globe opens a live day and night map of the world in the browser.
+const MAP_URL = "https://www.timeanddate.com/worldclock/sunearth.html";
+const HEAD = 36, FLIP = 72, GLOBE = 36;
+const globe = IconButton(M.size(GLOBE), { onClick: openUrl(MAP_URL) }, Icon("globe", M.size(20), { tint: K.accent, contentDescription: "Open world day and night map" }));
+// In the narrowest cells the globe gives way, so the flip keeps a full-size tap area.
+const head = (us, roomW) => { const title = us ? (roomW >= 200 ? "US time zones" : "US zones") : "World", hasGlobe = roomW >= FLIP + GLOBE + 4;
   return Row(M.fillMaxWidth().height(HEAD), { verticalAlignment: Alignment.CenterVertically },
-  wOf(title, 13) <= roomW - FLIP - 4 ? say(title, 13, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
+  wOf(title, 12) <= roomW - FLIP - (hasGlobe ? GLOBE : 0) - 4 ? say(title, 12, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
+  hasGlobe ? globe : null,
   Row(M.size(FLIP, HEAD).clip(RoundedCornerShape(18)).clickable(action("flip")).semantics({ contentDescription: us ? "Show world clocks" : "Show US time zones" }).padding({ horizontal: 8 }),
     { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4, Alignment.End) },
-    say(us ? "World" : "US", 13, FontWeight.SemiBold, K.accent), Icon("arrowsClockwise", M.size(18), { tint: K.accent }))); };
+    say(us ? "World" : "US", 12, FontWeight.SemiBold, K.accent), Icon("arrowsClockwise", M.size(18), { tint: K.accent }))); };
 
 // The US view: 6 rows that scroll when they do not all fit. Wide rows put the time at the end; narrow rows put it under the name.
 const usList = (ctx, roomW, room) => {
