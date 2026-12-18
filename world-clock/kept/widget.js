@@ -2,18 +2,19 @@
 // A flip at the top swaps to the 6 US time zones and back.
 // To change a city: edit CITIES (name and IANA time zone).
 const CITIES = [
-  { name: "London", zone: "Europe/London" },
-  { name: "Hyderabad", zone: "Asia/Kolkata" },
-  { name: "New York", zone: "America/New_York" },
+  { name: "London", zone: "Europe/London", lat: 51.51, lon: -0.13 },
+  { name: "Hyderabad", zone: "Asia/Kolkata", lat: 17.39, lon: 78.49 },
+  { name: "New York", zone: "America/New_York", lat: 40.71, lon: -74.0 },
 ];
 // The 6 US zones. Each clock follows its own daylight saving (Hawaii has none).
 const US = [
-  { name: "Eastern", zone: "America/New_York" },
-  { name: "Central", zone: "America/Chicago" },
-  { name: "Mountain", zone: "America/Denver" },
-  { name: "Pacific", zone: "America/Los_Angeles" },
-  { name: "Alaska", zone: "America/Anchorage" },
-  { name: "Hawaii", zone: "Pacific/Honolulu" },
+  // The sun is judged at the zone's main city: New York, Chicago, Denver, Los Angeles, Anchorage, Honolulu.
+  { name: "Eastern", zone: "America/New_York", lat: 40.71, lon: -74.0 },
+  { name: "Central", zone: "America/Chicago", lat: 41.88, lon: -87.63 },
+  { name: "Mountain", zone: "America/Denver", lat: 39.74, lon: -104.99 },
+  { name: "Pacific", zone: "America/Los_Angeles", lat: 34.05, lon: -118.24 },
+  { name: "Alaska", zone: "America/Anchorage", lat: 61.22, lon: -149.9 },
+  { name: "Hawaii", zone: "Pacific/Honolulu", lat: 21.31, lon: -157.86 },
 ];
 
 const M = Modifier, C = MaterialTheme.colorScheme;
@@ -32,9 +33,20 @@ const widest = (list, size) => Math.max(...list.map(s => wOf(s, size)));
 const partsAt = (t, zone) => { const p = {}; for (const { type, value } of formatOf("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(t))) p[type] = +value; return p; };
 const stamp = p => Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute);
 const offsetText = (diff, short) => { if (diff === 0) return short ? "Local" : "Same as local"; const a = Math.abs(diff); return (diff > 0 ? "+" : "\u2212") + Math.floor(a / 60) + "h" + (a % 60 ? " " + (a % 60) + "m" : ""); };
+// Day or night by the real sun: the point where the sun stands overhead now (NOAA's formulas), and
+// whether it is above the city's horizon (−0.833°, as sunrise and sunset are counted, with the air's bending).
+const sunAt = t => {
+  const d = new Date(t), day = (t - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, g = 2 * Math.PI / 365 * (day - 1 + (d.getUTCHours() - 12) / 24);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const utcMin = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+  return { lon: -(utcMin + eq - 720) / 4, decl };
+};
+const isDay = (c, t) => { const s = sunAt(t), R = Math.PI / 180, lat = c.lat * R;
+  return Math.sin(lat) * Math.sin(s.decl) + Math.cos(lat) * Math.cos(s.decl) * Math.cos((c.lon - s.lon) * R) > Math.sin(-0.833 * R); };
 const info = (c, ctx) => {
   const p = partsAt(ctx.now, c.zone), here = partsAt(ctx.now, ctx.timeZone), at = new Date(ctx.now);
-  return { ...c, hour: (p.hour % 24) + p.minute / 60, day: p.hour >= 6 && p.hour < 18, diff: Math.round((stamp(p) - stamp(here)) / 60000),
+  return { ...c, hour: (p.hour % 24) + p.minute / 60, day: isDay(c, ctx.now), diff: Math.round((stamp(p) - stamp(here)) / 60000),
     date: formatOf(ctx.locale, { timeZone: c.zone, weekday: "short", day: "numeric", month: "short" }).format(at),
     dateShort: formatOf(ctx.locale, { timeZone: c.zone, weekday: "short" }).format(at) + " " + p.day };
 };
@@ -114,10 +126,11 @@ widget = {
   actions: {
     flip(ctx) { ctx.state.us = !ctx.state.us; },
   },
-  // A picture each hour (the dot moves), and one at each city's midnight (the date turns).
+  // A picture each hour (the dot moves), one at each city's midnight (the date turns), and one at each sunrise and sunset (sun and moon swap).
   timeline(ctx) {
-    const HOUR = 3600000, HALF = 1800000, first = Math.ceil(ctx.now / HOUR) * HOUR, end = first + 26 * HOUR, at = new Set();
+    const HOUR = 3600000, HALF = 1800000, STEP = 300000, first = Math.ceil(ctx.now / HOUR) * HOUR, end = first + 13 * HOUR, at = new Set();   // refreshMinutes is 12 hours, so 13 hours of pictures always reach the next run
     for (let t = first; t < end; t += HOUR) at.add(t + 1000);
+    for (const c of [...CITIES, ...US]) { let was = isDay(c, ctx.now); for (let t = Math.ceil(ctx.now / STEP) * STEP; t < end; t += STEP) { const d = isDay(c, t); if (d !== was) at.add(t + 1000); was = d; } }
     for (const c of [...CITIES, ...US]) for (let t = Math.ceil(ctx.now / HALF) * HALF; t < end; t += HALF) { const p = partsAt(t, c.zone); if (p.hour % 24 === 0 && p.minute === 0) at.add(t + 1000); }
     return [...at].sort((a, b) => a - b).map(t => ({ at: t, state: {} }));
   },
