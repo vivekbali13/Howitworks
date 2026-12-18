@@ -1,5 +1,6 @@
 // Three cities: name, live time, date, offset from the phone's own time, and a lane of the city's 24 hours with a dot at its hour now.
-// A flip at the top swaps to the 6 US time zones and back; the globe lists the time in cities around the world.
+// A flip at the top swaps to the 6 US time zones and back; the globe lists the time in cities around the world;
+// the clock button converts a time asked in words ("Sydney at 8pm BST").
 // To change a city: edit CITIES (name and IANA time zone).
 const CITIES = [
   { name: "London", zone: "Europe/London", lat: 51.51, lon: -0.13 },
@@ -120,26 +121,145 @@ const GLOBE_CITIES = [
   { name: "Sydney", zone: "Australia/Sydney", lat: -33.87, lon: 151.21 },
   { name: "Auckland", zone: "Pacific/Auckland", lat: -36.85, lon: 174.76 },
 ];
-const viewOf = s => (s.globe ? "globe" : s.us ? "us" : "home");
+const viewOf = s => (s.answer ? "answer" : s.globe ? "globe" : s.us ? "us" : "home");
 
-// The strip: a title for the view in sight, the globe (it opens and closes the list around the world), and the flip between World and US.
-const HEAD = 36, FLIP = 72, GLOBE = 36, FMT = 40;
-const globe = open => Box(M.size(GLOBE, HEAD).clip(CircleShape).background(open ? C.primary : Color.Transparent).clickable(action("globe"))
-  .semantics({ contentDescription: open ? "Close time around the world" : "Show time around the world" }), { contentAlignment: Alignment.Center },
-  Icon("globe", M.size(20), { tint: open ? C.onPrimary : K.accent }));
-// In the narrowest cells the globe gives way, so the flip keeps a full-size tap area.
+// CONVERT: "Sydney at 8pm BST" -> what time it is in Sydney when it is 8 PM in the UK.
+// Places by name (longest first, so "new york" wins over "york"), then zone codes.
+const PLACES = [
+  ...[...CITIES, ...US, ...GLOBE_CITIES].filter(c => !US.includes(c)).map(c => [c.name.toLowerCase(), c.name, c.zone]),
+  ["sao paulo", "São Paulo", "America/Sao_Paulo"], ["reykjavik", "Reykjavík", "Atlantic/Reykjavik"],
+  ["uk", "UK", "Europe/London"], ["britain", "UK", "Europe/London"], ["england", "UK", "Europe/London"], ["manchester", "Manchester", "Europe/London"],
+  ["dublin", "Dublin", "Europe/Dublin"], ["berlin", "Berlin", "Europe/Berlin"], ["rome", "Rome", "Europe/Rome"], ["madrid", "Madrid", "Europe/Madrid"],
+  ["amsterdam", "Amsterdam", "Europe/Amsterdam"], ["zurich", "Zurich", "Europe/Zurich"], ["athens", "Athens", "Europe/Athens"],
+  ["india", "India", "Asia/Kolkata"], ["delhi", "Delhi", "Asia/Kolkata"], ["mumbai", "Mumbai", "Asia/Kolkata"], ["bangalore", "Bangalore", "Asia/Kolkata"],
+  ["bengaluru", "Bengaluru", "Asia/Kolkata"], ["chennai", "Chennai", "Asia/Kolkata"], ["kolkata", "Kolkata", "Asia/Kolkata"], ["pune", "Pune", "Asia/Kolkata"],
+  ["pakistan", "Pakistan", "Asia/Karachi"], ["nepal", "Nepal", "Asia/Kathmandu"], ["bangladesh", "Bangladesh", "Asia/Dhaka"],
+  ["japan", "Japan", "Asia/Tokyo"], ["china", "China", "Asia/Shanghai"], ["beijing", "Beijing", "Asia/Shanghai"], ["shanghai", "Shanghai", "Asia/Shanghai"],
+  ["seoul", "Seoul", "Asia/Seoul"], ["manila", "Manila", "Asia/Manila"], ["jakarta", "Jakarta", "Asia/Jakarta"], ["kuala lumpur", "Kuala Lumpur", "Asia/Kuala_Lumpur"],
+  ["abu dhabi", "Abu Dhabi", "Asia/Dubai"], ["riyadh", "Riyadh", "Asia/Riyadh"], ["doha", "Doha", "Asia/Qatar"], ["tel aviv", "Tel Aviv", "Asia/Jerusalem"],
+  ["melbourne", "Melbourne", "Australia/Melbourne"], ["brisbane", "Brisbane", "Australia/Brisbane"], ["perth", "Perth", "Australia/Perth"], ["adelaide", "Adelaide", "Australia/Adelaide"],
+  ["australia", "Sydney", "Australia/Sydney"], ["new zealand", "New Zealand", "Pacific/Auckland"], ["wellington", "Wellington", "Pacific/Auckland"],
+  ["nyc", "New York", "America/New_York"], ["boston", "Boston", "America/New_York"], ["washington", "Washington", "America/New_York"], ["miami", "Miami", "America/New_York"],
+  ["atlanta", "Atlanta", "America/New_York"], ["toronto", "Toronto", "America/Toronto"], ["montreal", "Montreal", "America/Toronto"],
+  ["dallas", "Dallas", "America/Chicago"], ["houston", "Houston", "America/Chicago"], ["austin", "Austin", "America/Chicago"], ["phoenix", "Phoenix", "America/Phoenix"],
+  ["arizona", "Arizona", "America/Phoenix"], ["san francisco", "San Francisco", "America/Los_Angeles"], ["seattle", "Seattle", "America/Los_Angeles"],
+  ["vancouver", "Vancouver", "America/Vancouver"], ["las vegas", "Las Vegas", "America/Los_Angeles"], ["california", "California", "America/Los_Angeles"],
+  ["eastern", "US Eastern", "America/New_York"], ["central", "US Central", "America/Chicago"], ["mountain", "US Mountain", "America/Denver"], ["pacific", "US Pacific", "America/Los_Angeles"],
+  ["alaska", "Alaska", "America/Anchorage"], ["hawaii", "Hawaii", "Pacific/Honolulu"],
+].sort((a, b) => b[0].length - a[0].length);
+// Codes stand for the place's clock, summer or winter: EST in July is read as New York time. GMT and UTC are fixed.
+// BST is British Summer Time here, not Bangladesh (write Dhaka for that). 2-letter codes count only in capitals.
+const CODES = { BST: ["UK time", "Europe/London"], GMT: ["GMT", "Etc/UTC"], UTC: ["UTC", "Etc/UTC"], WET: ["Lisbon", "Europe/Lisbon"],
+  CET: ["Central Europe", "Europe/Paris"], CEST: ["Central Europe", "Europe/Paris"], EET: ["Eastern Europe", "Europe/Athens"], EEST: ["Eastern Europe", "Europe/Athens"],
+  EST: ["US Eastern", "America/New_York"], EDT: ["US Eastern", "America/New_York"], ET: ["US Eastern", "America/New_York"],
+  CST: ["US Central", "America/Chicago"], CDT: ["US Central", "America/Chicago"], CT: ["US Central", "America/Chicago"],
+  MST: ["US Mountain", "America/Denver"], MDT: ["US Mountain", "America/Denver"], MT: ["US Mountain", "America/Denver"],
+  PST: ["US Pacific", "America/Los_Angeles"], PDT: ["US Pacific", "America/Los_Angeles"], PT: ["US Pacific", "America/Los_Angeles"],
+  AKST: ["Alaska", "America/Anchorage"], AKDT: ["Alaska", "America/Anchorage"], HST: ["Hawaii", "Pacific/Honolulu"],
+  IST: ["India", "Asia/Kolkata"], PKT: ["Pakistan", "Asia/Karachi"], GST: ["Dubai", "Asia/Dubai"], SGT: ["Singapore", "Asia/Singapore"], HKT: ["Hong Kong", "Asia/Hong_Kong"],
+  JST: ["Japan", "Asia/Tokyo"], KST: ["Korea", "Asia/Seoul"], AEST: ["Sydney", "Australia/Sydney"], AEDT: ["Sydney", "Australia/Sydney"],
+  NZST: ["New Zealand", "Pacific/Auckland"], NZDT: ["New Zealand", "Pacific/Auckland"], LA: ["Los Angeles", "America/Los_Angeles"], SF: ["San Francisco", "America/Los_Angeles"] };
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+// The moment when a wall clock in `zone` shows y-m-d h:mi (two steps settle any daylight saving gap).
+const wallToInstant = (zone, y, mo, d, h, mi) => { const want = Date.UTC(y, mo, d, h, mi); let t = want; for (let i = 0; i < 3; i++) t -= stamp(partsAt(t, zone)) - want; return t; };
+
+// Read the text into { from, to, at }. Throws an Error with a hint when it cannot.
+const readAsk = (text, now, here) => {
+  const raw = String(text).replace(/\s+/g, " ").trim(), low = raw.toLowerCase().replace(/[.,?!]/g, " ").replace(/[’']/g, "'");
+  const found = [];   // { label, zone, start, end, code }
+  const taken = i => found.some(f => i >= f.start && i < f.end);
+  for (const [key, label, zone] of PLACES) { const re = new RegExp("(^|[^a-z])" + key.replace(/ /g, "\\s+") + "(?![a-z])", "g"); let m;
+    while ((m = re.exec(low))) { const s = m.index + m[1].length; if (!taken(s)) found.push({ label, zone, start: s, end: s + m[0].length - m[1].length }); } }
+  for (const m of raw.matchAll(/\b([A-Za-z]{2,4})\b/g)) { const c = m[1].toUpperCase(), hit = CODES[c];
+    if (hit && (m[1] === c || (m[1].length > 2 && c !== "WET")) && !taken(m.index)) found.push({ label: hit[0], zone: hit[1], start: m.index, end: m.index + m[1].length, code: c }); }
+  for (const m of low.matchAll(/\b(my time|my local time|local time|here|local)\b/g)) if (!taken(m.index)) found.push({ label: "Your time", zone: here, start: m.index, end: m.index + m[0].length, mine: true });
+  found.sort((a, b) => a.start - b.start);
+  // The time: 8pm, 8:30 pm, 20:00, 8 o'clock, noon, midnight. A bare number only after "at".
+  let time = null;
+  const tm = [...low.matchAll(/(\d{1,2})(?:[:.](\d{2}))?\s*(a\s?m|p\s?m|o'clock|hrs|h\b)?/g)].find(m => m[2] || m[3] || /\bat\s*$/.test(low.slice(0, m.index)));
+  if (tm) { let h = +tm[1], mi = +(tm[2] || 0); const ap = tm[3] && tm[3][0];
+    if (ap === "p" && h < 12) h += 12; if (ap === "a" && h === 12) h = 0;
+    if (h > 23 || mi > 59) throw new Error("That time does not exist. Try: Sydney at 8pm BST");
+    time = { h, mi, start: tm.index, end: tm.index + tm[0].length }; }
+  else { const w = low.match(/\b(noon|midday|midnight)\b/); if (w) time = { h: w[1] === "midnight" ? 0 : 12, mi: 0, start: w.index, end: w.index + w[0].length }; }
+  // Which place is asked about (to) and whose clock the time is on (from).
+  const before = f => low.slice(0, f.start).trim().split(" ").pop();
+  // A place right after the time ("8pm BST", "8pm London") is the time's own clock. "8pm in London" is too, when another place is
+  // asked about with in/to/for ("8pm in London, what time in Tokyo"); else it is the place asked about ("LA 3pm in India").
+  const gap = f => (time && f.start >= time.end ? low.slice(time.end, f.start).trim() : null);
+  const ask = f => ["in", "to", "into", "for"].includes(before(f));
+  const right = found.find(f => gap(f) === ""), inRight = found.find(f => gap(f) === "in");
+  let to = found.find(f => ask(f) && f !== right && f !== inRight);
+  let from = right ?? found.find(f => f !== to && before(f) === "from") ?? (to ? inRight : undefined);
+  if (!to && inRight && inRight !== from) to = inRight;
+  const rest = found.filter(f => f !== to && f !== from);
+  if (!to) to = rest.shift();
+  if (!from) from = rest.find(f => f !== to);
+  // Only the time's own clock named ("3pm EST", as shared from another app): the answer is in your time.
+  if (!to && from && !from.mine) to = { label: "Your time", zone: here, mine: true };
+  if (!to) throw new Error("Name a place. Try: Sydney at 8pm BST");
+  if (!from) from = { label: "Your time", zone: here, mine: true };
+  if (from.zone === to.zone && found.length > 1 && !to.mine) { const other = found.find(f => f.zone !== to.zone); if (other) from = other; }
+  // The day: today on the source clock, or tomorrow, a weekday, or a date like 15 April / April 15.
+  const today = partsAt(now, from.zone);
+  let y = today.year, mo = today.month - 1, d = today.day;
+  const md = low.match(new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(" + MONTHS.join("|") + ")[a-z]*|\\b(" + MONTHS.join("|") + ")[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b"));
+  if (md) { d = +(md[1] || md[4]); mo = MONTHS.indexOf((md[2] || md[3]).slice(0, 3)); if (Date.UTC(y, mo, d) < Date.UTC(today.year, today.month - 1, today.day)) y += 1; }
+  else if (/\btomorrow\b/.test(low)) { const t = new Date(Date.UTC(y, mo, d + 1)); y = t.getUTCFullYear(); mo = t.getUTCMonth(); d = t.getUTCDate(); }
+  else { const wd = low.match(new RegExp("\\b(" + DAYS.join("|") + ")[a-z]*\\b")); if (wd) { const dow = new Date(Date.UTC(y, mo, d)).getUTCDay(), add = (DAYS.indexOf(wd[1]) - dow + 7) % 7; const t = new Date(Date.UTC(y, mo, d + add)); y = t.getUTCFullYear(); mo = t.getUTCMonth(); d = t.getUTCDate(); } }
+  const at = time ? wallToInstant(from.zone, y, mo, d, time.h, time.mi) : now;
+  const clean = f => ({ label: f.label, zone: f.zone, ...(f.code ? { code: f.code } : {}), ...(f.mine ? { mine: true } : {}) });
+  return { from: clean(from), to: clean(to), at, asked: raw.slice(0, 80) };
+};
+
+// The strip, right to left: the flip between World and US, the ask button (it opens the text box), the globe (the list around
+// the world; on an answer it closes the answer in the same place), and the 24h / 12h button. Each needs room; the ask and flip are always there.
+const HEAD = 36, FLIP = 72, FLIP_S = 56, ASK = 36, GLOBE = 36, FMT = 40;
+const iconBox = (name, act, label, open) => Box(M.size(GLOBE, HEAD).clip(CircleShape).background(open ? C.primary : Color.Transparent).clickable(act)
+  .semantics({ contentDescription: label }), { contentAlignment: Alignment.Center }, Icon(name, M.size(20), { tint: open ? C.onPrimary : K.accent }));
 const head = (view, roomW) => {
-  const us = view === "us", title = view === "globe" ? (roomW >= 200 ? "Around the world" : "World list") : us ? (roomW >= 200 ? "US time zones" : "US zones") : "World", hasGlobe = roomW >= FLIP + GLOBE + 4;
-  // The time format button: it names the format in use, and a tap switches it. Only where the globe has room beside it.
-  const hasFmt = roomW >= FLIP + GLOBE + FMT + 8, used = FLIP + (hasGlobe ? GLOBE : 0) + (hasFmt ? FMT : 0);
+  const us = view === "us", answer = view === "answer", flipW = roomW >= 200 ? FLIP : FLIP_S;
+  const title = answer ? "Converter" : view === "globe" ? (roomW >= 200 ? "Around the world" : "World list") : us ? (roomW >= 200 ? "US time zones" : "US zones") : "World";
+  const hasGlobe = roomW >= flipW + ASK + GLOBE + 4, hasFmt = roomW >= flipW + ASK + GLOBE + FMT + 8;
+  const used = flipW + ASK + (hasGlobe ? GLOBE : 0) + (hasFmt ? FMT : 0);
   return Row(M.fillMaxWidth().height(HEAD), { verticalAlignment: Alignment.CenterVertically },
   wOf(title, 12) <= roomW - used - 4 ? say(title, 12, FontWeight.SemiBold, K.soft, M.weight(1)) : Spacer(M.weight(1)),
   hasFmt ? Box(M.size(FMT, HEAD).clip(RoundedCornerShape(18)).clickable(action("fmt")).semantics({ contentDescription: H12 ? "Switch to 24 hour time" : "Switch to AM PM time" }), { contentAlignment: Alignment.Center },
     say(H12 ? "12h" : "24h", 12, FontWeight.SemiBold, K.accent)) : null,
-  hasGlobe ? globe(view === "globe") : null,
-  Row(M.size(FLIP, HEAD).clip(RoundedCornerShape(18)).clickable(action("flip")).semantics({ contentDescription: us ? "Show world clocks" : "Show US time zones" }).padding({ horizontal: 8 }),
+  hasGlobe ? (answer ? iconBox("x", action("close"), "Close the answer", false) : iconBox("globe", action("globe"), view === "globe" ? "Close time around the world" : "Show time around the world", view === "globe")) : null,
+  iconBox("clock", action("ask"), "Convert a time, like Sydney at 8pm BST", false),
+  Row(M.size(flipW, HEAD).clip(RoundedCornerShape(18)).clickable(action("flip")).semantics({ contentDescription: us ? "Show world clocks" : "Show US time zones" }).padding({ horizontal: 8 }),
     { verticalAlignment: Alignment.CenterVertically, horizontalArrangement: Arrangement.spacedBy(4, Alignment.End) },
-    say(us ? "World" : "US", 12, FontWeight.SemiBold, K.accent), Icon("arrowsClockwise", M.size(18), { tint: K.accent }))); };
+    say(us ? "World" : "US", 12, FontWeight.SemiBold, K.accent), flipW === FLIP ? Icon("arrowsClockwise", M.size(18), { tint: K.accent }) : null)); };
+
+// The answer: the time asked about on its own clock, and what the other place's clock shows then. Worked out again at each
+// render from the saved moment, so the 24h / 12h choice applies. Big and in full where there is room, else on fewer lines.
+const answerView = (ctx, roomW, room) => {
+  const a = ctx.state.answer, tf = (t, z) => formatOf(ctx.locale, { timeZone: z, hour: "numeric", minute: "2-digit", hourCycle: H12 ? "h12" : "h23" }).format(t);
+  const df = (t, z) => formatOf(ctx.locale, { timeZone: z, weekday: "short", day: "numeric", month: "short" }).format(t);
+  const gapMin = Math.round((stamp(partsAt(a.at, a.to.zone)) - stamp(partsAt(a.at, a.from.zone))) / 60000), gapText = gapMin ? offsetText(gapMin, true) : "same time";
+  const notes = [];
+  if (a.from.code === "BST" && stamp(partsAt(a.at, "Europe/London")) === stamp(partsAt(a.at, "Etc/UTC"))) notes.push("UK is on GMT then, not BST");
+  if (!a.from.mine && !a.to.mine && a.from.zone !== ctx.timeZone && a.to.zone !== ctx.timeZone) notes.push("You: " + tf(a.at, ctx.timeZone) + ", " + df(a.at, ctx.timeZone));
+  const fromLine = a.from.label + " · " + df(a.at, a.from.zone), toLine = a.to.label + " · " + df(a.at, a.to.zone) + " · " + gapText;
+  // Small lines may take 2 lines; the room each needs is counted before the layout is chosen, so nothing is cut.
+  const lines = (t, size) => (wOf(t, size) * 1.1 <= roomW ? 1 : 2);
+  const fit = (t, size) => say(t, size, FontWeight.Normal, K.soft, M.fillMaxWidth(), { maxLines: 2 });
+  const big = Math.min(34, Math.floor(roomW / (H12 ? 5.2 : 3.5))), mid = Math.min(24, big);
+  const needFull = lines(fromLine, 13) * 18 + 22 * 1.3 + 22 + lines(toLine, 13) * 18 + big * 1.3 + notes.reduce((s, n) => s + lines(n, 12) * 17, 0);
+  if (needFull <= room) return Column(M.weight(1).fillMaxWidth(), { verticalArrangement: Arrangement.Center },
+    fit(fromLine, 13), say(tf(a.at, a.from.zone), 22, FontWeight.Bold, K.ink),
+    Icon("arrowDown", M.size(18).padding({ vertical: 2 }), { tint: K.soft }),
+    fit(toLine, 13), say(tf(a.at, a.to.zone), big, FontWeight.Bold, K.accent),
+    notes.map(n => fit(n, 12)));
+  const lead = tf(a.at, a.from.zone) + " " + a.from.label + " is";
+  if (lines(lead, 12) * 17 + mid * 1.3 + lines(toLine, 12) * 17 <= room) return Column(M.weight(1).fillMaxWidth(), { verticalArrangement: Arrangement.Center },
+    fit(lead, 12), say(tf(a.at, a.to.zone), mid, FontWeight.Bold, K.accent), fit(toLine, 12));
+  return Column(M.weight(1).fillMaxWidth(), { verticalArrangement: Arrangement.Center },
+    fit(tf(a.at, a.to.zone) + " " + a.to.label, 13));
+};
 
 // A list of zones (the 6 US ones, or the cities around the world) that scrolls when they do not all fit.
 // Wide rows put the time at the end; narrow rows put it under the name.
@@ -170,16 +290,19 @@ widget = {
   leftOut: { small: ["fmt"], tall: ["fmt"] },
   refreshMinutes: 720,
   actions: {
-    // From the list around the world, the flip goes to the US; else it swaps World and US.
-    flip(ctx) { const s = ctx.state; s.us = s.globe ? true : !s.us; s.globe = false; },
-    globe(ctx) { ctx.state.globe = !ctx.state.globe; },
+    // From the list around the world or an answer, the flip (it reads "US" there) goes to the US; else it swaps World and US.
+    flip(ctx) { const s = ctx.state; s.us = s.globe || s.answer ? true : !s.us; s.globe = false; s.answer = null; },
+    globe(ctx) { ctx.state.globe = !ctx.state.globe; ctx.state.answer = null; },
+    // The text box sends the question; a text that names no place keeps the box open, with a hint.
+    ask(ctx, args) { if (!args?.text) return; ctx.state.answer = readAsk(args.text, ctx.now ?? Date.now(), ctx.timeZone); },
+    close(ctx) { ctx.state.answer = null; },
     fmt(ctx) { ctx.state.fmt = is12(ctx) ? "24" : "12"; },
   },
   // A picture each hour (the dot moves), one at each city's midnight (the date turns), and one at each sunrise and sunset (sun and moon swap).
   // The list around the world has too many cities for a picture at each sunrise: there its sun and moon move on the hour.
   timeline(ctx) {
     const HOUR = 3600000, HALF = 1800000, STEP = 300000, first = Math.ceil(ctx.now / HOUR) * HOUR, end = first + 13 * HOUR, at = new Set();   // refreshMinutes is 12 hours, so 13 hours of pictures always reach the next run
-    const view = viewOf(ctx.state), suns = view === "globe" ? [] : view === "us" ? US : CITIES;
+    const view = viewOf(ctx.state), suns = view === "globe" || view === "answer" ? [] : view === "us" ? US : CITIES;
     // The list around the world is a large picture: 10 hourly ones only. Its times tick live; only a sun or moon can wait for the next run.
     if (view === "globe") return Array.from({ length: 10 }, (_, i) => ({ at: first + i * HOUR + 1000, state: {} }));
     for (let t = first; t < end; t += HOUR) at.add(t + 1000);
@@ -195,7 +318,7 @@ widget = {
     const pad = flat ? { horizontal: E, top: 10, bottom: 12 } : { horizontal: E, top: Math.max(10, E - 8), bottom: E };
     const inner = H - pad.top - pad.bottom - HEAD;
     if (view !== "home") return Surface({ color: K.ground, contentColor: K.ink }, Column(M.fillMaxSize().padding(pad), head(view, roomW),
-      view === "us" ? zoneList(US, ctx, roomW, inner, false) : zoneList(GLOBE_CITIES, ctx, roomW, inner, true)));
+      view === "answer" ? answerView(ctx, roomW, inner) : view === "us" ? zoneList(US, ctx, roomW, inner, false) : zoneList(GLOBE_CITIES, ctx, roomW, inner, true)));
     const extra = ctx.size === "large" && inner >= 300, more = extra && inner >= 420, roomH = inner - (extra ? workH(more) + 16 : 0);
     // In a flat cell fewer cities show, so each keeps a whole row.
     const wideN = (roomH - 18) / 3 >= 26 ? 3 : Math.max(1, Math.min(3, Math.floor((roomH + 9) / 35))), r = (roomH - (wideN - 1) * 9) / wideN;
