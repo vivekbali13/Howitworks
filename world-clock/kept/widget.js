@@ -145,6 +145,32 @@ const PLACES = [
   ["arizona", "Arizona", "America/Phoenix"], ["san francisco", "San Francisco", "America/Los_Angeles"], ["seattle", "Seattle", "America/Los_Angeles"],
   ["vancouver", "Vancouver", "America/Vancouver"], ["las vegas", "Las Vegas", "America/Los_Angeles"], ["california", "California", "America/Los_Angeles"],
   ["eastern", "US Eastern", "America/New_York"], ["central", "US Central", "America/Chicago"], ["mountain", "US Mountain", "America/Denver"], ["pacific", "US Pacific", "America/Los_Angeles"],
+  // Countries with one main clock (a country with several, like Russia or Brazil, goes by its capital or largest city).
+  ...[["morocco", "Africa/Casablanca"], ["algeria", "Africa/Algiers"], ["tunisia", "Africa/Tunis"], ["egypt", "Africa/Cairo"], ["nigeria", "Africa/Lagos"],
+    ["ghana", "Africa/Accra"], ["kenya", "Africa/Nairobi"], ["ethiopia", "Africa/Addis_Ababa"], ["tanzania", "Africa/Dar_es_Salaam"], ["uganda", "Africa/Kampala"],
+    ["south africa", "Africa/Johannesburg"], ["senegal", "Africa/Dakar"], ["ivory coast", "Africa/Abidjan"], ["cameroon", "Africa/Douala"], ["zimbabwe", "Africa/Harare"],
+    ["zambia", "Africa/Lusaka"], ["rwanda", "Africa/Kigali"], ["angola", "Africa/Luanda"], ["sudan", "Africa/Khartoum"], ["libya", "Africa/Tripoli"],
+    ["france", "Europe/Paris"], ["germany", "Europe/Berlin"], ["italy", "Europe/Rome"], ["spain", "Europe/Madrid"], ["portugal", "Europe/Lisbon"],
+    ["netherlands", "Europe/Amsterdam"], ["holland", "Europe/Amsterdam"], ["belgium", "Europe/Brussels"], ["switzerland", "Europe/Zurich"], ["austria", "Europe/Vienna"],
+    ["ireland", "Europe/Dublin"], ["scotland", "Europe/London"], ["wales", "Europe/London"], ["sweden", "Europe/Stockholm"], ["norway", "Europe/Oslo"],
+    ["denmark", "Europe/Copenhagen"], ["finland", "Europe/Helsinki"], ["iceland", "Atlantic/Reykjavik"], ["poland", "Europe/Warsaw"], ["czechia", "Europe/Prague"],
+    ["czech republic", "Europe/Prague"], ["hungary", "Europe/Budapest"], ["romania", "Europe/Bucharest"], ["bulgaria", "Europe/Sofia"], ["greece", "Europe/Athens"],
+    ["turkey", "Europe/Istanbul"], ["ukraine", "Europe/Kyiv"], ["russia", "Europe/Moscow"], ["serbia", "Europe/Belgrade"], ["croatia", "Europe/Zagreb"],
+    ["israel", "Asia/Jerusalem"], ["jordan", "Asia/Amman"], ["lebanon", "Asia/Beirut"], ["saudi arabia", "Asia/Riyadh"], ["saudi", "Asia/Riyadh"],
+    ["uae", "Asia/Dubai"], ["emirates", "Asia/Dubai"], ["qatar", "Asia/Qatar"], ["kuwait", "Asia/Kuwait"], ["bahrain", "Asia/Bahrain"], ["oman", "Asia/Muscat"],
+    ["iran", "Asia/Tehran"], ["iraq", "Asia/Baghdad"], ["afghanistan", "Asia/Kabul"], ["sri lanka", "Asia/Colombo"], ["maldives", "Indian/Maldives"],
+    ["thailand", "Asia/Bangkok"], ["vietnam", "Asia/Ho_Chi_Minh"], ["malaysia", "Asia/Kuala_Lumpur"], ["indonesia", "Asia/Jakarta"], ["philippines", "Asia/Manila"],
+    ["korea", "Asia/Seoul"], ["south korea", "Asia/Seoul"], ["taiwan", "Asia/Taipei"], ["myanmar", "Asia/Yangon"], ["cambodia", "Asia/Phnom_Penh"],
+    ["mongolia", "Asia/Ulaanbaatar"], ["kazakhstan", "Asia/Almaty"], ["uzbekistan", "Asia/Tashkent"], ["fiji", "Pacific/Fiji"],
+    ["canada", "America/Toronto"], ["mexico", "America/Mexico_City"], ["brazil", "America/Sao_Paulo"], ["argentina", "America/Argentina/Buenos_Aires"],
+    ["chile", "America/Santiago"], ["peru", "America/Lima"], ["colombia", "America/Bogota"], ["venezuela", "America/Caracas"], ["ecuador", "America/Guayaquil"],
+    ["bolivia", "America/La_Paz"], ["uruguay", "America/Montevideo"], ["paraguay", "America/Asuncion"], ["cuba", "America/Havana"], ["jamaica", "America/Jamaica"],
+    ["puerto rico", "America/Puerto_Rico"], ["panama", "America/Panama"], ["costa rica", "America/Costa_Rica"], ["guatemala", "America/Guatemala"],
+    ["usa", "America/New_York"], ["america", "America/New_York"], ["united states", "America/New_York"]]
+    .map(([k, z]) => [k, k.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/^(Uae|Usa)$/, s => s.toUpperCase()), z]),
+  // Every city that names a clock in the phone's own list (about 400: Casablanca, Lisbon, Lima, Kyiv ...).
+  ...(() => { try { return Intl.supportedValuesOf("timeZone").filter(z => /^(Africa|America|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//.test(z))
+    .map(z => { const name = z.split("/").pop().replace(/_/g, " "); return [name.toLowerCase(), name, z]; }); } catch { return []; } })(),
   ["alaska", "Alaska", "America/Anchorage"], ["hawaii", "Hawaii", "Pacific/Honolulu"],
 ].sort((a, b) => b[0].length - a[0].length);
 // Codes stand for the place's clock, summer or winter: EST in July is read as New York time. GMT and UTC are fixed.
